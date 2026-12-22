@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Same version as ClickableTransparentOverlay, so the Host, Core and every plugin share one ImGui.NET. -->
+    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- GH2's typed offset structs (Gordin/GameHelper2). Patterns and per-patch overrides stay in config/offsets.json. -->
+    <ProjectReference Include="..\GameOffsets\GameOffsets.csproj" />
+  </ItemGroup>
+</Project>
