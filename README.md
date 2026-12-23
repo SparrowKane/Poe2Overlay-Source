@@ -114,8 +114,8 @@ The Host loads whichever files exist at startup via `RePoEData` (loading makes n
 - `Base.BaseItemType` reads typed `BaseItemTypes.dat` row metadata.
 - `Mods` and `ObjectMagicProperties` decode all 5 mod arrays (`Implicit`, `Explicit`, `Enchant`, `Hellscape`, `Crucible`) via `Mods.dat`.
 - `Actor.ActiveSkills` and `Actor.Cooldowns` read skill/granted-effect metadata and cooldown buckets (cached with a 4 ms TTL alongside `Buffs.StatusEffects`, `Stats.AllStats`, and `AllMods`).
-- `GameController` exposes safe tick-thread events: `AreaChanged`, `EntityAdded`, `EntityRemoved`, `PlayerLevelUp`, and `PlayerDied`.
-- `PluginLoader` supports optional `IPluginMetadata` (`PluginApiKind`, `PluginCapabilities`), automatic disable after 10 consecutive faults (`IsDisabled`, `ResetFaults`, `ResetAllFaults`), runtime diagnostics (`GetDiagnostics` with `LastTickMs`/`MaxTickMs`/`LastRenderMs`/`MaxRenderMs`/`TotalFaults`/`LastError`, plus `ResetTimings`), and collectible in-memory hot-reload (`LoadFromCollectible`, `ReloadCollectible`) with shared-batch sibling assembly resolution for compat plugins.
+- `GameController` exposes safe tick-thread events: `AreaChanged`, `EntityAdded`, `EntityRemoved`, `PlayerLevelUp`, and `PlayerDied`. Switching to another character does not count as a level-up or death.
+- `PluginLoader` supports optional `IPluginMetadata` (`PluginApiKind`, `PluginCapabilities`), automatic disable after 10 consecutive faults in `Tick` or in `Render`, counted separately (`IsDisabled`, `ResetFaults`, `ResetAllFaults`), runtime diagnostics (`GetDiagnostics` with `LastTickMs`/`MaxTickMs`/`LastRenderMs`/`MaxRenderMs`/`TotalFaults`/`LastError`, plus `ResetTimings`), and collectible in-memory hot-reload (`LoadFromCollectible`, `ReloadCollectible`) with shared-batch sibling assembly resolution for compat plugins.
 - `OverlayMenu` includes a sidebar plugin filter (when 4+ plugins are loaded) and a **Diagnostics** tab with live FPS, offset/game status, **Reload offsets**, **Reload plugins**, **Auto-reload** (debounced `plugins/` DLL watcher), **Reset timings**, per-plugin fault/timing table with **Reset** / **Reset all faults**, and a filterable **Recent Logs** viewer with **Copy logs** and **Clear logs**.
 - `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
 - Effect types (`BuffKind`): 1 buff, 2 debuff, 4 flask, 5 hex, 13 herald, 14 mark, 17 charm, 18 no RePoE category. `IsDebuff` covers debuffs, hexes and marks. `BuffList` announces a type that is not listed, and its **Hide internal effects** setting hides effects marked invisible (flasks excepted).
@@ -124,6 +124,13 @@ The Host loads whichever files exist at startup via `RePoEData` (loading makes n
   - `Notifier` (`PluginNotifier`) — rate-limited audio/console alerts (`TryBeep`, `TrySystemAlert`, `Log`).
   - `Http` (`PluginHttpClient`) — opt-in outbound HTTP helper populated when a plugin declares `PluginCapabilities.Network` (for webhooks, price-check APIs, or dashboards).
 - `UiElementReader` (plus `ExileCore2.PoEMemory.Element` and `GameHelper.RemoteObjects.UiElement`) includes `ReadChildByPath` / `GetChildByPath` and `FindChildByStringId`.
+
+## Closing, crashes and graphics resets
+The program closes when the game closes or crashes. Turn **Close when the game closes** off in the settings window to keep it open; With the setting on or off, the program never attaches to a new or second game instance after its first attach; restart it for that. A game exit code that shows a crash, and any unhandled error in the program, are logged to `data/crash.log` and summarised in the console at the next start. A run that ends without closing (for example ended from Task Manager) is reported as such, with no cause. An exit code names the kind of crash, not what led to it.
+
+If the graphics driver resets, the ImGui overlay creates a new device and carries on. This does not apply to `--gdi`.
+
+A settings file that cannot be opened (locked by another program) is left untouched; defaults are used until it can be read again.
 
 ## Writing memory
 `Memory.Write<T>(resolve, value, expect)` and `Memory.WriteBytes(resolve, bytes)` are available through `PluginContext.Memory`
@@ -179,9 +186,9 @@ positions and draw-list calls a plugin passes to ImGui directly do not: multiply
 
 ## Core timings and unused reads
 
-The Diagnostics tab and the `plugins` console command show the last and peak time of the framework's own reads on the
+The Diagnostics tab and the `plugins` console command show the time since the last reset (hours:minutes:seconds) and the last, average and peak time of the framework's own reads on the
 tick thread: camera and UI, entities (with the count) and the slower reads. Reads made while drawing are not included.
-"Reset timings" clears the peaks. Reloading or unloading plugins also forgets which data was asked for, so it is only
+"Reset timings" starts the averages, peaks and elapsed time again, and shows each old peak as "previous max". The timings also reset themselves at 999:59:59. Gear changes are read in the background; a read of 50 ms or more is noted in the performance log. Reloading or unloading plugins also forgets which data was asked for, so it is only
 read again once something requests it.
 
 Terrain is read in the background after a load, so `GameController.Terrain` stays null a little longer. The performance

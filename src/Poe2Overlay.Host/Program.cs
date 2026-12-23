@@ -97,6 +97,12 @@ if (spikes is not null)
         phase == "Render" ? "the plugin's drawing code" : "the plugin's update code, including game reads it makes");
     controller.TerrainRead = ms =>
         spikes.Note(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"terrain: read in {ms:0} ms (in the background)"));
+    controller.BackgroundGearRead = (read, compare) =>
+    {
+        if (read + compare >= SpikeLog.TickLimitMs)
+            spikes.Note(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"gear: inventories read in {read:0} ms, compared in {compare:0} ms (in the background)"));
+    };
     SettingsStore.Saved = (file, ms, changes) =>
         spikes.Note(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"settings: wrote {file} in {ms:0} ms ({changes})"));
 }
@@ -117,12 +123,14 @@ void RenderPlugins(IOverlayCanvas canvas)
 }
 void ReloadPluginsCommand()
 {
+    if (!game!.IsAlive) { LogLine("[plugin] the game is closed; plugins stay unloaded."); return; }
     if (!gate.IsOpen) { LogLine("[gate] plugins stay unloaded until 'verify' passes."); return; }
     LogLine("[plugin] reloading plugins...");
     spikes?.NotePluginsLoaded();
     loader.ReloadCollectible(pluginsDir, ctx, beforeUnload: () => menu?.SaveAll(), afterUnload: controller.ResetRequests);
     LogLine($"[plugin] reload complete ({loader.Plugins.Count} plugins loaded).");
 }
+controller.TimingsExpired = loader.ResetTimings;
 var diagContext = new OverlayDiagnosticsContext
 {
     Logs = logBuffer,
@@ -136,7 +144,9 @@ var diagContext = new OverlayDiagnosticsContext
     ResetCoreTimings = controller.ResetTimings,
 };
 menu = new OverlayMenu(() => loader.Plugins, dataDirectory, LogLine, loader, diagContext);
-CrashSave.Install(menu.SaveAll);
+var crashes = new CrashLog(dataDirectory);
+crashes.Start(LogLine);
+CrashSave.Install(menu.SaveAll, crashes);
 
 // Optional debounced watcher for automatic hot-reload when plugin DLLs are rebuilt.
 using FileSystemWatcher? pluginWatcher = Directory.Exists(pluginsDir)
@@ -1297,6 +1307,23 @@ string ResolveDataDirectory()
 var useGdi = args.Contains("--gdi");
 Action closeOverlay = () => { };
 
+// Says how the game ended. Only an exit code that shows a crash is recorded for the next start.
+void ReportGameExit()
+{
+    var code = game.ExitCode;
+    if (code is { } value && CrashLog.DescribeCrashCode(value) is { } crash)
+    {
+        LogLine($"[game] the game crashed: {crash}.");
+        spikes?.Note($"game: crashed: {crash}");
+        crashes.Record($"The game crashed: {crash}");
+    }
+    else
+    {
+        LogLine(code is null ? "[game] the game closed (exit code not available)."
+            : $"[game] the game closed (exit code 0x{code:X8}, which does not show a crash).");
+    }
+}
+
 var tickThread = new Thread(() =>
 {
     var sinceSave = System.Diagnostics.Stopwatch.StartNew();
@@ -1338,7 +1365,21 @@ var tickThread = new Thread(() =>
         Thread.Sleep(50);
     }
 
-    // The game closed: shut the overlay down on its own thread.
+    ReportGameExit();
+    if (!menu.CloseWithGame)
+    {
+        LogLine("[game] 'Close when the game closes' is off: close this window to quit. Restart the program to attach to the game again.");
+        menu.SaveAll();
+        loader.ShutdownAll();
+        // Keep saving, and close if the option is turned on from the settings window.
+        while (!menu.CloseWithGame)
+        {
+            Thread.Sleep(500);
+            menu.SaveAll();
+        }
+    }
+
+    // Shut the overlay down on its own thread.
     closeOverlay();
 }) { IsBackground = true };
 tickThread.Start();
@@ -1375,6 +1416,11 @@ else
         () => menu.KeepPluginsOnTop,
         menu.PollHotkey);
     closeOverlay = imguiOverlay.Close;
+    imguiOverlay.DeviceLog = message =>
+    {
+        LogLine($"[overlay] {message}");
+        spikes?.Note($"overlay: {message}");
+    };
     await imguiOverlay.Run();
 }
 lock (autoReloadGate) { autoReloadTimer?.Dispose(); autoReloadTimer = null; }

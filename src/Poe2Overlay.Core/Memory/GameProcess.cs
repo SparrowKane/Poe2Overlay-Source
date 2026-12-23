@@ -139,6 +139,10 @@ public sealed class GameProcess : IDisposable
 
     public bool IsAlive => !Process.HasExited;
 
+    /// <summary>The game's exit code, or null while it is running or when it cannot be read.</summary>
+    public uint? ExitCode =>
+        _handle != IntPtr.Zero && !IsAlive && NativeMethods.GetExitCodeProcess(_handle, out var code) ? code : null;
+
     public bool TryRead(nint address, Span<byte> destination)
     {
         if (address == 0 || destination.IsEmpty) return false;

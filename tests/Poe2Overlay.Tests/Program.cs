@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using GameOffsets.Objects.FilesStructures;
 using Poe2Overlay.Core.Api;
+using Poe2Overlay.Core.Diagnostics;
 using Poe2Overlay.Core.Game;
 using Poe2Overlay.Core.Memory;
 using Poe2Overlay.Core.Offsets;
@@ -286,6 +287,12 @@ loader.ResetAllFaults();
 Check("ResetAllFaults re-enables disabled plugins", !loader.IsDisabled(faulty));
 Check("GetMetadata returns IPluginMetadata", PluginLoader.GetMetadata(faulty)?.ApiKind == PluginApiKind.Core);
 
+var renderLoader = new PluginLoader();
+var renderFaulty = new RenderFaultPlugin();
+((List<IPlugin>)field.GetValue(renderLoader)!).Add(renderFaulty);
+for (var i = 0; i < 10; i++) { renderLoader.Tick(); renderLoader.Render(new NullCanvas()); }
+Check("Render faults disable a plugin even while its Tick succeeds", renderLoader.IsDisabled(renderFaulty));
+
 var baseCtx = new PluginContext
 {
     Memory = null!,
@@ -348,6 +355,15 @@ try
     Check("SettingsStore round-trips RangeNode<float>", MathF.Abs(reloaded.Scale.Value - 1.75f) < 0.001f);
     Check("SettingsStore round-trips TextNode", reloaded.Label.Value == "CustomLabel");
     Check("SettingsStore round-trips ListNode", reloaded.Mode.Value == "Beta");
+
+    SettingsStore.Flush();
+    var onDisk = File.ReadAllText(settingsPath);
+    using (new FileStream(settingsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        SettingsStore.Load<SampleSettings>(settingsPath);
+    SettingsStore.Save(new SampleSettings(), settingsPath);
+    SettingsStore.Flush();
+    Check("SettingsStore does not overwrite a file it could not open", File.ReadAllText(settingsPath) == onDisk);
+    Check("SettingsStore reads the file again once it is free", SettingsStore.Load<SampleSettings>(settingsPath).MaxRange.Value == 42);
 
     var corruptPath = Path.Combine(storeTemp, "CorruptPlugin.json");
     File.WriteAllText(corruptPath, "{ invalid json !!!");
@@ -461,6 +477,41 @@ else
 {
     Console.WriteLine("  [SKIP] Host Release plugins directory not found for compat resolution check.");
 }
+
+var watch = new AreaWatch();
+Check("AreaWatch waits while no area can be read", !watch.Update(5, 0, 0));
+Check("AreaWatch reports the first readable area once", watch.Update(5, 0x1000, 7) && !watch.Update(5, 0x1000, 7));
+Check("AreaWatch waits between characters even if the counter moves", !watch.Update(6, 0, 0));
+Check("AreaWatch reports the area that arrives after the counter moved", watch.Update(6, 0x2000, 8));
+Check("AreaWatch reports a different area under the same counter", watch.Update(6, 0x3000, 9));
+
+Check("CrashLog recognises an access violation", CrashLog.DescribeCrashCode(0xC0000005)?.StartsWith("access violation") == true);
+Check("CrashLog does not call a normal or forced exit a crash",
+    CrashLog.DescribeCrashCode(0) is null && CrashLog.DescribeCrashCode(1) is null && CrashLog.DescribeCrashCode(0xC000013A) is null);
+var crashDir = Path.Combine(Path.GetTempPath(), "poe2-crash-" + Guid.NewGuid().ToString("N"));
+var lines = new List<string>();
+var firstRun = new CrashLog(crashDir);
+firstRun.Start(lines.Add);
+firstRun.Record("The game crashed: test");
+firstRun.CleanExit();
+new CrashLog(crashDir).Start(lines.Add);
+Check("CrashLog reports a recorded crash on the next start", lines.Any(l => l.Contains("The game crashed: test")));
+lines.Clear();
+new CrashLog(crashDir).Start(lines.Add); // the run above never closed cleanly
+Check("CrashLog reports a run that did not close", lines.Any(l => l.Contains("cause was not recorded")));
+Directory.Delete(crashDir, recursive: true);
+
+var timing = new TimingStat();
+timing.Add(4);
+timing.Add(2);
+Check("TimingStat shows last, average and peak", timing.ToString() == "2.00 ms (avg 3.00, max 4.00)", timing.ToString());
+timing.Reset();
+Check("TimingStat reset clears the average and peak", timing.ToString() == "2.00 ms (avg 0.00, max 0.00)  previous max 4.00", timing.ToString());
+timing.Reset();
+Check("TimingStat keeps the previous peak over an empty reset", timing.ToString().EndsWith("previous max 4.00"), timing.ToString());
+Check("TimingStat expires at 999:59:59", !TimingStat.Expired(new TimeSpan(999, 59, 58)) && TimingStat.Expired(TimingStat.Limit)
+    && TimingStat.Elapsed(TimingStat.Limit) == "999:59:59");
+Check("TimingStat formats elapsed time past a day", TimingStat.Elapsed(new TimeSpan(1, 2, 3, 4)) == "26:03:04");
 
 Console.WriteLine("\n=== 7. Write page checks ===");
 {
@@ -609,6 +660,15 @@ sealed class FaultyPlugin : IPlugin, IPluginMetadata
     public PluginCapabilities Capabilities => PluginCapabilities.LocalStorage;
     public void Initialize(PluginContext context) { }
     public void Tick() { TickCalls++; throw new InvalidOperationException("boom"); }
+    public void Render(IOverlayCanvas canvas) { throw new InvalidOperationException("render-boom"); }
+    public void Shutdown() { }
+}
+
+sealed class RenderFaultPlugin : IPlugin
+{
+    public string Name => "RenderFaultTestPlugin";
+    public void Initialize(PluginContext context) { }
+    public void Tick() { }
     public void Render(IOverlayCanvas canvas) { throw new InvalidOperationException("render-boom"); }
     public void Shutdown() { }
 }

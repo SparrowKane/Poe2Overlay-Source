@@ -23,6 +23,9 @@ public sealed class CoreSettings
     [Menu("Auto-reload plugins", "Watch the plugins/ folder and automatically reload plugins when a DLL changes.")]
     public ToggleNode AutoReloadPlugins { get; set; } = new(false);
 
+    [Menu("Close when the game closes", "Also applies when the game crashes. When off, the program stays open until you close its console window.")]
+    public ToggleNode CloseWithGame { get; set; } = new(true);
+
     [Menu("Scale panels with the game window", "Panels keep the same share of the window as at the reference size.")]
     public ToggleNode ScalePanels { get; set; } = new(true);
 
@@ -165,6 +168,7 @@ public sealed class OverlayMenu
     public bool KeepGuiOnTop => _core.KeepGuiOnTop.Value;
     public bool KeepPluginsOnTop => _core.KeepPluginsOnTop.Value;
     public bool AutoReloadPlugins => _core.AutoReloadPlugins.Value;
+    public bool CloseWithGame => _core.CloseWithGame.Value;
 
     /// <summary>Handles the menu toggle hotkey when the UI itself is not being drawn.</summary>
     public void PollHotkey()

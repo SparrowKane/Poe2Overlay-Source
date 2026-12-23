@@ -37,6 +37,7 @@ public static class SettingsStore
     private static readonly Dictionary<string, Pending> Queue = new();  // path -> newest save not yet started
     private static readonly Dictionary<string, string> Written = new(); // path -> JSON last written
     private static readonly HashSet<string> FailedSaves = new();        // report a failing path once, not on every autosave
+    private static readonly HashSet<string> Blocked = new();            // could not be read: must not be overwritten
     private static Pending? _writing;
     private static Thread? _writer;
 
@@ -48,14 +49,22 @@ public static class SettingsStore
 
     /// <summary>
     /// Loads the file, or its .bak copy (the previous save) when the file is damaged. A damaged file is kept as
-    /// .corrupt so that saving afterwards cannot destroy it.
+    /// .corrupt so that saving afterwards cannot destroy it. A file that is locked or cannot be opened is not damaged:
+    /// defaults are returned and the file is not saved over until a later load reads it.
     /// </summary>
     public static T Load<T>(string path, Action<string>? log = null) where T : new()
     {
         Flush(); // a save of this file may still be waiting
         lock (FileGate)
         {
+            lock (QueueGate) Blocked.Remove(path);
             if (!File.Exists(path)) return new T();
+            if (!CanOpen(path, out var problem))
+            {
+                lock (QueueGate) Blocked.Add(path);
+                log?.Invoke($"[settings] {Path.GetFileName(path)} cannot be opened ({problem}); using defaults and leaving the file as it is.");
+                return new T();
+            }
             if (TryRead(path, path, out T settings, log)) return settings;
 
             try { File.Copy(path, path + ".corrupt", overwrite: true); } catch { /* best effort */ }
@@ -71,6 +80,26 @@ public static class SettingsStore
             log?.Invoke($"[settings] using defaults for {Path.GetFileName(path)}.");
             return new T();
         }
+    }
+
+    // Another program (an editor, antivirus, backup) can hold a file for a moment, so a few tries are made.
+    private static bool CanOpen(string path, out string problem)
+    {
+        problem = "";
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problem = ex.Message;
+                Thread.Sleep(100);
+            }
+        }
+        return false;
     }
 
     private static bool TryRead<T>(string file, string path, out T settings, Action<string>? log) where T : new()
@@ -103,6 +132,7 @@ public static class SettingsStore
 
         lock (QueueGate)
         {
+            if (Blocked.Contains(path)) return;
             var queued = Queue.TryGetValue(path, out var next) ? next.Json : _writing?.Path == path ? _writing.Json : null;
             if (queued == json) return;
             if (queued is null && Written.TryGetValue(path, out var last) && last == json && File.Exists(path)) return;

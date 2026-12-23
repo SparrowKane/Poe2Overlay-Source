@@ -1,5 +1,6 @@
 using System.Numerics;
 using GameOffsets.Objects.UiElement;
+using Poe2Overlay.Core.Diagnostics;
 using Poe2Overlay.Core.Entities;
 using Poe2Overlay.Core.Game;
 using Poe2Overlay.Core.Memory;
@@ -51,10 +52,12 @@ public sealed class GameController
     private string _lastIngameFault = "";
     private long _nextEntityRead;
     private int _areaChangeCount;
+    private readonly AreaWatch _areaWatch = new();
     private long _nextSlowRead;
     private long _buffsReadAt;
     private int _lastPlayerLevel;
     private bool _lastPlayerAlive;
+    private string _lastPlayerName = "";
     private HashSet<Entity> _lastEntities = new();
 
     /// <summary>Fired on the tick thread when the area changes (passes the new <see cref="AreaChangeCount"/>).</summary>
@@ -75,27 +78,25 @@ public sealed class GameController
     // Held by Update and ResetRequests, so a reset never lands in the middle of a tick's reads.
     private readonly object _updateLock = new();
 
-    private sealed class Timing
-    {
-        private double _last, _max;
-        public double Add(long start)
-        {
-            var ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            Volatile.Write(ref _last, ms);
-            if (ms > Volatile.Read(ref _max)) Volatile.Write(ref _max, ms);
-            return ms;
-        }
-        public void ResetMax() => Volatile.Write(ref _max, 0);
-        public override string ToString() => $"{Volatile.Read(ref _last):0.00} ms (max {Volatile.Read(ref _max):0.00})";
-    }
-    private readonly Timing _updateTime = new(), _uiTime = new(), _entityTime = new(), _slowTime = new();
+    private readonly TimingStat _updateTime = new(), _uiTime = new(), _entityTime = new(), _slowTime = new();
+    private long _timingsSince = System.Diagnostics.Stopwatch.GetTimestamp();
 
-    /// <summary>Last and peak time of the framework's own reads on the tick thread. Reads made while drawing are not included.</summary>
+    /// <summary>
+    /// Last, average and peak time of the framework's own reads on the tick thread, and how long since they were reset.
+    /// Reads made while drawing are not included.
+    /// </summary>
     public string TimingSummary =>
-        $"Core update: {_updateTime}\nCamera and UI: {_uiTime}\nEntities ({_entities.Count}): {_entityTime}\nSlow reads: {_slowTime}";
+        $"Since reset: {TimingStat.Elapsed(System.Diagnostics.Stopwatch.GetElapsedTime(Volatile.Read(ref _timingsSince)))}\n"
+        + $"Core update: {_updateTime}\nCamera and UI: {_uiTime}\nEntities ({_entities.Count}): {_entityTime}\nSlow reads: {_slowTime}";
 
     /// <summary>Called after each timed section with its name, its time and the garbage collection pause within it.</summary>
     public Action<string, double, double>? Timed { get; set; }
+
+    /// <summary>Called on the tick thread when the timings reset themselves, so that others can be reset with them.</summary>
+    public Action? TimingsExpired { get; set; }
+
+    /// <summary>Called on the tick thread after a background gear read, with the time to read and to compare.</summary>
+    public Action<double, double>? BackgroundGearRead { get; set; }
 
     /// <summary>Time of each part of the last slow read that took a millisecond or more.</summary>
     public string SlowReadDetail { get; private set; } = "";
@@ -103,18 +104,26 @@ public sealed class GameController
     /// <summary>Called on the tick thread when terrain has been read in the background, with the time it took.</summary>
     public Action<double>? TerrainRead { get; set; }
 
-    private void Measure(Timing timing, string name, long start, TimeSpan gcStart) =>
-        Timed?.Invoke(name, timing.Add(start), (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds);
+    private static double Record(TimingStat timing, long start)
+    {
+        var ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        timing.Add(ms);
+        return ms;
+    }
+
+    private void Measure(TimingStat timing, string name, long start, TimeSpan gcStart) =>
+        Timed?.Invoke(name, Record(timing, start), (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds);
 
     /// <summary>Entities in the last read. Unlike <see cref="Entities"/> this does not ask for more reads.</summary>
     public int EntityCount => _entities.Count;
 
     public void ResetTimings()
     {
-        _updateTime.ResetMax();
-        _uiTime.ResetMax();
-        _entityTime.ResetMax();
-        _slowTime.ResetMax();
+        _updateTime.Reset();
+        _uiTime.Reset();
+        _entityTime.Reset();
+        _slowTime.Reset();
+        Volatile.Write(ref _timingsSince, System.Diagnostics.Stopwatch.GetTimestamp());
     }
 
     /// <summary>
@@ -143,12 +152,14 @@ public sealed class GameController
             _map = null;
             _nextUiRead = _nextEntityRead = _nextSlowRead = 0;
             ClearShared();
-            _gearTracker.Reset();
+            DropGearRead();
             _lastWeaponSet = null;
         }
     }
 
-    private readonly GearTracker _gearTracker = new();
+    private GearTracker _gearTracker = new();
+    private sealed record GearRead(ServerDataSnapshot? Data, IReadOnlyList<GearChange> Changes, int AreaChange, double ReadMs, double CompareMs);
+    private Task<GearRead>? _gearRead; // the read in progress, if any
     private int? _lastWeaponSet;
 
     public GameController(MemoryReader memory, OffsetStore offsets, GameReader reader, PlayerTracker playerTracker,
@@ -181,7 +192,10 @@ public sealed class GameController
     public EntityInfo? LocalPlayer => PlayerTracker.Current;
     public bool IsInGame => LocalPlayer is not null;
 
-    /// <summary>Increments on every area change; plugins can compare it with their last seen value.</summary>
+    /// <summary>
+    /// Increments when a new area is ready to be read (not while loading or between characters); plugins can compare it
+    /// with their last seen value.
+    /// </summary>
     public int AreaChangeCount => Volatile.Read(ref _areaChangeCount);
 
     public AreaSummary? Area { get { _wantArea = true; return _area; } }
@@ -504,7 +518,7 @@ public sealed class GameController
         _map = null;
         _terrainRead = null; // it may be using the old offsets
         ClearShared();
-        _gearTracker.Reset();
+        DropGearRead();
         _lastWeaponSet = null;
     }
 
@@ -515,14 +529,20 @@ public sealed class GameController
         {
             var start = System.Diagnostics.Stopwatch.GetTimestamp();
             try { UpdateSnapshots(); }
-            finally { _updateTime.Add(start); }
+            finally { Record(_updateTime, start); }
         }
     }
 
     private void UpdateSnapshots()
     {
         var previousArea = _areaChangeCount;
-        try { Volatile.Write(ref _areaChangeCount, Reader.AreaChangeCount); } catch { /* keep the previous value */ }
+        try
+        {
+            var current = Reader.ReadAreaSummary();
+            if (_areaWatch.Update(Reader.AreaChangeCount, current?.AreaInstance ?? 0, current?.Hash ?? 0))
+                Volatile.Write(ref _areaChangeCount, previousArea + 1);
+        }
+        catch { /* keep the previous value */ }
         if (previousArea != _areaChangeCount)
         {
             lock (_wrapLock) { _cache.Clear(); _wrappedFrom = null; _entityObjects = Array.Empty<Entity>(); }
@@ -546,6 +566,14 @@ public sealed class GameController
         var local = LocalPlayer;
         if (local is not null)
         {
+            // Another character is not a level-up or a death of the previous one.
+            if (local.Name.Length > 0 && local.Name != _lastPlayerName)
+            {
+                _lastPlayerName = local.Name;
+                _lastPlayerLevel = 0;
+                _lastPlayerAlive = false;
+            }
+
             var alive = local.LifeCurrent > 0;
             if (_lastPlayerAlive && !alive)
                 SafeRaise(PlayerDied, nameof(PlayerDied));
@@ -557,6 +585,13 @@ public sealed class GameController
         }
 
         TakeTerrain();
+        TakeGearRead();
+
+        if (TimingStat.Expired(System.Diagnostics.Stopwatch.GetElapsedTime(Volatile.Read(ref _timingsSince))))
+        {
+            ResetTimings();
+            TimingsExpired?.Invoke();
+        }
 
         var now = Environment.TickCount64;
         if (_wantIngame)
@@ -631,14 +666,7 @@ public sealed class GameController
     // Reads nothing unless a plugin has subscribed.
     private void DispatchGearEvents()
     {
-        if (GearChanged is not null)
-        {
-            var changes = _gearTracker.Update(SharedInventories(), Fingerprint);
-            // Skill levels follow gear, so handlers must not get the ones read before the change.
-            if (changes.Count > 0) lock (_sharedLock) _sharedSkills = null;
-            foreach (var change in changes)
-                SafeRaise(GearChanged, change, nameof(GearChanged));
-        }
+        if (GearChanged is not null) StartGearRead();
 
         if (WeaponSetChanged is not null && GetActiveWeaponSet() is { } set)
         {
@@ -646,6 +674,57 @@ public sealed class GameController
                 SafeRaise(WeaponSetChanged, set, nameof(WeaponSetChanged));
             _lastWeaponSet = set;
         }
+    }
+
+    // Reading the inventories and comparing the gear can take over 100 ms just after an area change, so both are done
+    // in the background. Only one read runs at a time, and only it uses the tracker.
+    private void StartGearRead()
+    {
+        if (_gearRead is not null) return;
+        var tracker = _gearTracker;
+        var area = _areaChangeCount;
+        _gearRead = Task.Run(() =>
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            var data = ServerDataReader.Read(Memory, Reader);
+            var read = System.Diagnostics.Stopwatch.GetTimestamp();
+            var changes = tracker.Update(data, Fingerprint);
+            return new GearRead(data, changes, area,
+                System.Diagnostics.Stopwatch.GetElapsedTime(start, read).TotalMilliseconds,
+                System.Diagnostics.Stopwatch.GetElapsedTime(read).TotalMilliseconds);
+        });
+    }
+
+    // Picks up a finished background read and raises its events. Called every tick.
+    private void TakeGearRead()
+    {
+        if (_gearRead is not { IsCompleted: true } finished) return;
+        _gearRead = null;
+        if (!finished.IsCompletedSuccessfully)
+        {
+            _log($"[controller] gear read failed: {finished.Exception?.GetBaseException().Message}");
+            return;
+        }
+
+        var result = finished.Result;
+        BackgroundGearRead?.Invoke(result.ReadMs, result.CompareMs);
+        lock (_sharedLock)
+        {
+            // Other callers can use this read too, unless the area has changed since it started.
+            if (result.AreaChange == _areaChangeCount)
+                _sharedInventories = new Shared<ServerDataSnapshot?>(Environment.TickCount64, result.Data);
+            // Skill levels follow gear, so handlers must not get the ones read before the change.
+            if (result.Changes.Count > 0) _sharedSkills = null;
+        }
+        foreach (var change in result.Changes)
+            SafeRaise(GearChanged, change, nameof(GearChanged));
+    }
+
+    // For a reset: a read still running keeps the old tracker, and its result is never looked at.
+    private void DropGearRead()
+    {
+        _gearTracker = new GearTracker();
+        _gearRead = null;
     }
 
     // What makes an item the same item across loads: its path, rarity and rolled mods.

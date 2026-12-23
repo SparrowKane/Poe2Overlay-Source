@@ -359,15 +359,20 @@ public sealed class GameReader
         var visited = new HashSet<nint>();
         stack.Push(root);
 
+        // Each node is read in one call: one call per field would be five per entity.
+        var block = new byte[Math.Max(Math.Max(_nodeLeft, _nodeRight) + 8, Math.Max(_nodeValue + 8, Math.Max(_nodeKey + 4, _nodeIsNil + 1)))];
+
         while (stack.Count > 0 && visited.Count < maxNodes)
         {
             var node = stack.Pop();
             if (node == 0 || !visited.Add(node)) continue;
-            if (_mem.Read<byte>(node + _nodeIsNil) != 0) continue;
+            if (!_mem.TryReadInto(node, block) || block[_nodeIsNil] != 0) continue;
 
-            yield return (_mem.Read<uint>(node + _nodeKey), _mem.ReadPointer(node + _nodeValue));
-            stack.Push(_mem.ReadPointer(node + _nodeLeft));
-            stack.Push(_mem.ReadPointer(node + _nodeRight));
+            var left = (nint)BitConverter.ToInt64(block, _nodeLeft);
+            var right = (nint)BitConverter.ToInt64(block, _nodeRight);
+            yield return (BitConverter.ToUInt32(block, _nodeKey), (nint)BitConverter.ToInt64(block, _nodeValue));
+            stack.Push(left);
+            stack.Push(right);
         }
     }
 
