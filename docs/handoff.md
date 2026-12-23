@@ -2,17 +2,16 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-23. Based on GitHub commit `68bddd1`, which holds all earlier changes except those below.
+Last updated: 2026-12-23. Based on GitHub commit `25bf7ee`, which holds all earlier changes, tested by the owner.
 
 ## Last finished changes
 
-Delivered as zips, not yet on GitHub:
+Delivered as a zip, not yet built or tested:
 
-- Background settings saving, background map walls, and no more adding of the two stat lists. Tested by the owner.
-- Newer, not yet built or tested: terrain is read in the background (`Api/GameController.cs`), and the performance log
-  times each terrain read and the parts of "Slow reads".
+- ExileCore2 layer: components are looked up again when an entity's components change; common ExileCore2 names added.
 
 ## Next steps
 
-1. Check the map after loads, and `performance.log` for `terrain:` and `Slow reads` lines.
-2. Compatibility review of the ExileCore2 and GameHelper2 layers: missing members and differing behaviour.
+1. Compatibility review, rest: the GameHelper2 layer does not have GameHelper2's namespaces or static `Core`, so its
+   plugins need edits to compile. Ask which plugins the owner wants to port before widening either layer.
+2. Unchecked: whether values such as `HPPercentage` and `IsPeaceful` (towns only here) behave as in ExileCore2.

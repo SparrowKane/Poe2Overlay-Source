@@ -84,6 +84,7 @@ older `IPlugin` interface keep working unchanged.
 ## Porting ExileCore2 plugins (compatibility layer)
 `src/Poe2Overlay.Compat.ExileCore2` provides the `ExileCore2.*` namespaces on top of Core, so an ExileCore2 plugin can be ported by pointing
 its project at this one (see `plugins/ExileCore2Demo`) instead of `ExileCore2.dll`. It is source compatible, not binary compatible.
+The common ExileCore2 names (`Entity.Pos`, `GridPos`, `Buff.Timer`, `MaxTime`, `BuffCharges`, `TryGetBuff`, `MPPercentage`, `EnchantedMods`, `ActiveWeaponSetIndex`) work beside the older ones.
 What exists so far: `ExileCore2.BaseSettingsPlugin<T>` (`OnLoad`, `Initialise`, `AreaChange(AreaInstance)`, `EntityAdded/EntityRemoved(Entity)`,
 `Tick`, `Render`, `DrawSettings`, `OnClose`, `LocalPlayer`, `LogMessage`, `LogError`, `DirectoryFullName`, `ConfigDirectory`), `ExileCore2.GameController`
 (`Game`, `IngameState`, `Data`, `Camera`, `EntityListWrapper`, `Area`, `Player`, `WorldToScreen`, `Core`), `ExileCore2.Shared.Interfaces.ISettings`,

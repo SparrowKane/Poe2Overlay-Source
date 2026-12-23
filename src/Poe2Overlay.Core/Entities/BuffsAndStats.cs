@@ -27,6 +27,11 @@ public sealed record StatusEffect(
     /// <summary>Stack count as plugins usually want it: charges when set, otherwise one.</summary>
     public int Stacks => Charges > 0 ? Charges : 1;
 
+    // ExileCore2's names.
+    public float Timer => TimeLeft;
+    public float MaxTime => TotalTime;
+    public int BuffCharges => Charges;
+
     /// <summary>Offline RePoE metadata for this buff, if <c>data/repoe/buffs.json</c> is loaded.</summary>
     public RePoEBuff? RePoE => RePoEData.TryGetBuff(Name, out var b) ? b : null;
 
