@@ -27,6 +27,14 @@ so they are only known while the item is equipped, and unique mod skills are onl
 the result. The console's `mods` command shows the same list. `GetEquippedGrantedSkills()` returns it for every gear slot
 at once, which `plugins/GrantedSkillsOverlay` draws as a panel.
 
+## Item information
+
+`GameController.GetItemInfo(entity)` (or an item entity address) returns one `ItemDetails` for an equipped, carried or dropped item: base name, size, rarity, inventory slot, mods and granted skills. The console's `mods` command uses it. Inventories and character skills are read at most every 250 ms and shared by all callers, so a change can take that long to show.
+
+## Gear and weapon set events
+
+`GameController.GearChanged` reports each gear slot whose item changed, and `WeaponSetChanged` reports a weapon swap. Both fire on the tick thread, after the area, entity, level-up and death events that already existed. Gear is checked every 250 ms and must read the same twice. The first state is not reported, and an item that only gets a new address (as after an area change) is recognised by its path, rarity and mods. Plugins should unsubscribe in `OnClose`. The Host logs both events.
+
 ## Entities and components (ExileCore-style)
 `GameController.EntityList` gives `Entity` objects (path, id, `Pos`, `Kind`, `Rarity`, `IsAlive`, `DistanceTo`) and
 `GameController.Player` is the local player as an `Entity`. Components are typed wrappers found with `GetComponent<T>()`
@@ -93,7 +101,7 @@ See `plugins/GameHelper2Demo` for a minimal template.
 
 ## RePoE PoE2 static data
 Run `scripts/update-repoe.ps1` to download `world_areas.json`, `base_items.json`, and `buffs.json` (plus optional `mods.json` and `stats.json`) from `https://repoe-fork.github.io/poe2/` into `data/repoe/`.
-The Host loads whichever files exist at startup via `RePoEData` (no network calls at runtime). Use `repoe`, `repoe area <id>`, `repoe item <metadataId>`, or `repoe buff <id>` in the console to inspect loaded entries.
+The Host loads whichever files exist at startup via `RePoEData` (loading makes no network calls). Use `repoe`, `repoe area <id>`, `repoe item <metadataId>`, or `repoe buff <id>` in the console to inspect loaded entries.
 
 ## PoE2 Schema v7 Structs & Readers
 `src/GameOffsets/Objects/FilesStructures/` includes typed PoE2 schema v7 layouts (`WorldAreaDatOffsets`, `BuffDefinitionsOffset`, `GrantedEffectsDatOffset`, `GrantedEffectsPerLevelDatOffset`, `ActiveSkillsDatOffset`, `StatsDatOffset`, `BaseItemTypesDatOffset`, `ModsDatOffset`) and generated enums (`PoE2SchemaEnums.cs`).
@@ -137,6 +145,16 @@ Plugin settings and logs (for example `BuffList.json`) live in `data/` at the pr
 or deleting `bin/` never touches them. The Host finds the project root by walking up from the executable. To use another folder,
 pass `--data <path>` or set the `POE2OVERLAY_DATA` environment variable. If no project root is found (for example a copied
 build folder), it falls back to a `data` folder next to the executable.
+
+## Update and patch checks
+
+At startup the Host compares the downloaded RePoE files and `data/schema/_Core.gql` with their online copies, and checks both GameHelper repositories for new `GameOffsets` commits. It only notifies. The first check records the current commits without reporting them, so run `scripts/compare-offsets.ps1` once to see existing differences. Type `updates` to check again, `updates seen` to accept the new commits, or start with `--no-update-check` to skip.
+
+`compare-offsets.ps1` writes `docs/offset-diff.txt` and changes no source. When the running game no longer matches the build recorded by `stamp`, the Host warns and runs `verify` once your character can be read.
+
+## Plugin gate
+
+Plugins are not loaded until `verify` has passed with no failures for the current game build, `offsets.json` and `GameOffsets.dll`. The Host runs `verify` once your character can be read; after a fix, type `verify` again. A pass is stored in `data/verified-build.txt` and loads the plugins. Skipped checks do not count as failures. Source and GameHelper update notices do not lock anything. To skip the gate once, start with `--no-plugin-gate`; to remove it, set `RequireVerifiedBuild` to false in `Program.cs`.
 
 ## Debug console
     verify                pass/fail check of the main reads; each run is appended to docs/verify-history.txt

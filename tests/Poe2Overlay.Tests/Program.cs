@@ -500,6 +500,63 @@ using (var self = OperatingSystem.IsWindows() ? GameProcess.Attach(System.Diagno
     }
 }
 
+Console.WriteLine("=== Gear change tracking ===");
+{
+    static ServerDataSnapshot Gear(nint weapon) => new(0, 0, new[]
+    {
+        new InventoryInfo((int)InventoryId.Weapon, 0, 2, 4, 0,
+            new[] { new InventoryItemInfo(0, weapon, 0, 0, 1, 4, "", "", 0, 0, 0, null) })
+    });
+    // Addresses 1 and 3 hold the same item, 2 holds another.
+    static string? Print(nint address) => address == 2 ? "wand" : "staff";
+    var gearTracker = new GearTracker();
+    gearTracker.Update(Gear(1), Print);
+    Check("First gear state is silent", gearTracker.Update(Gear(1), Print).Count == 0);
+    gearTracker.Update(Gear(3), Print);
+    Check("Same item at a new address is silent", gearTracker.Update(Gear(3), Print).Count == 0);
+    Check("A single new read is not reported", gearTracker.Update(Gear(2), Print).Count == 0);
+    var gearChanges = gearTracker.Update(Gear(2), Print);
+    Check("A confirmed swap is reported", gearChanges.Count == 1 && gearChanges[0] == new GearChange(InventoryId.Weapon, 3, 2));
+}
+
+Console.WriteLine("=== Update checks ===");
+{
+    var updateDir = Path.Combine(Path.GetTempPath(), "poe2overlay-updates-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(updateDir, "schema"));
+    File.WriteAllText(Path.Combine(updateDir, "schema", "_Core.gql"), "old\r\n");
+    var online = new FakeSources { Body = "old\n", Commit = "a" };
+    var updateLog = new List<string>();
+    var checker = new Poe2Overlay.Core.Updates.UpdateChecker(updateDir, updateLog.Add, online);
+    checker.CheckAsync().GetAwaiter().GetResult();
+    Check("Line endings alone are not an update", !updateLog.Any(l => l.Contains("_Core.gql differs")));
+    online.Body = "new\n";
+    online.Commit = "b";
+    updateLog.Clear();
+    checker.CheckAsync().GetAwaiter().GetResult();
+    Check("A changed source is reported", updateLog.Any(l => l.Contains("_Core.gql differs")));
+    Check("New upstream commits are reported", updateLog.Any(l => l.Contains("new GameOffsets commits")));
+    checker.MarkUpstreamSeen();
+    updateLog.Clear();
+    checker.CheckAsync().GetAwaiter().GetResult();
+    Check("Seen commits are not reported again", !updateLog.Any(l => l.Contains("new GameOffsets commits")));
+    Directory.Delete(updateDir, true);
+}
+
+Console.WriteLine("=== Plugin gate ===");
+{
+    var gatePath = Path.Combine(Path.GetTempPath(), "poe2overlay-gate-" + Guid.NewGuid().ToString("N"), "verified.txt");
+    static string Print(string offsets) => Poe2Overlay.Core.Updates.PluginGate.Fingerprint(1, 2, offsets, new byte[] { 3 });
+    var first = Print("a\n\"gameVersion\": \"x\"");
+    Check("Stamping keeps the fingerprint", first == Print("a\r\n\"gameVersion\": \"y\""));
+    var newGate = new Poe2Overlay.Core.Updates.PluginGate(true, gatePath, first);
+    Check("Unverified build is locked", !newGate.IsOpen);
+    newGate.MarkVerified();
+    Check("Verification is remembered", new Poe2Overlay.Core.Updates.PluginGate(true, gatePath, first).IsOpen);
+    Check("Changed offsets lock again", !new Poe2Overlay.Core.Updates.PluginGate(true, gatePath, Print("b")).IsOpen);
+    Check("Disabled gate is open", new Poe2Overlay.Core.Updates.PluginGate(false, gatePath, Print("b")).IsOpen);
+    Directory.Delete(Path.GetDirectoryName(gatePath)!, true);
+}
+
 Console.WriteLine($"\nRESULTS: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
 
@@ -535,4 +592,16 @@ sealed class FaultyPlugin : IPlugin, IPluginMetadata
     public void Tick() { TickCalls++; throw new InvalidOperationException("boom"); }
     public void Render(IOverlayCanvas canvas) { throw new InvalidOperationException("render-boom"); }
     public void Shutdown() { }
+}
+
+sealed class FakeSources : HttpMessageHandler
+{
+    public string Body { get; set; } = "";
+    public string Commit { get; set; } = "";
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent(request.RequestUri!.Host == "api.github.com" ? $"[{{\"sha\":\"{Commit}\"}}]" : Body),
+        });
 }

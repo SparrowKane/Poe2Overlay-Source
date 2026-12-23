@@ -12,12 +12,12 @@ public sealed class GrantedSkillsOverlaySettings : ISettings
     public ToggleNode ShowBothSets { get; set; } = new(false);
 }
 
-/// <summary>Lists the skills granted by the equipped items. Reads in Tick(): the items every two
-/// seconds and the active weapon set a few times a second; Render() only draws.</summary>
+/// <summary>Lists the skills granted by the equipped items. Reads in Tick(): when the gear changes, and every two
+/// seconds to catch level changes. A weapon swap is applied from its event; Render() only draws.</summary>
 public sealed class GrantedSkillsOverlayPlugin : BaseSettingsPlugin<GrantedSkillsOverlaySettings>
 {
     private const int RefreshIntervalMs = 2000;
-    private const int SetIntervalMs = 200;
+    private const int FollowUpMs = 500; // the game may update skill levels just after the gear
     private const float RowHeight = 18f;
     private const float SkillColumn = 130f;
     private const uint TitleColor = 0xFFFFFFFF;
@@ -25,10 +25,28 @@ public sealed class GrantedSkillsOverlayPlugin : BaseSettingsPlugin<GrantedSkill
 
     private volatile IReadOnlyList<EquippedGrantedSkill> _skills = Array.Empty<EquippedGrantedSkill>();
     private long _nextRefresh;
-    private long _nextSetRead;
+    private bool _gearChanged;
     private volatile int _activeSet; // 1 or 2; 0 when unknown, which lists both sets
 
     public override string PluginName => "Granted skills";
+
+    public override bool Initialise()
+    {
+        GameController.GearChanged += OnGearChanged;
+        GameController.WeaponSetChanged += OnWeaponSetChanged;
+        return true;
+    }
+
+    public override void OnClose()
+    {
+        GameController.GearChanged -= OnGearChanged;
+        GameController.WeaponSetChanged -= OnWeaponSetChanged;
+    }
+
+    private void OnGearChanged(GearChange change) => _gearChanged = true;
+    private void OnWeaponSetChanged(int set) => _activeSet = set;
+
+    public override void AreaChange(int areaChangeCount) => _nextRefresh = 0;
 
     public override void Tick()
     {
@@ -36,20 +54,16 @@ public sealed class GrantedSkillsOverlayPlugin : BaseSettingsPlugin<GrantedSkill
         {
             _skills = Array.Empty<EquippedGrantedSkill>();
             _nextRefresh = 0;
-            _nextSetRead = 0;
             return;
         }
 
         var now = Environment.TickCount64;
-        if (now >= _nextSetRead)
-        {
-            _nextSetRead = now + SetIntervalMs;
-            _activeSet = GameController.GetActiveWeaponSet() ?? 0;
-        }
+        if (!_gearChanged && now < _nextRefresh) return;
+        _nextRefresh = now + (_gearChanged ? FollowUpMs : RefreshIntervalMs);
+        _gearChanged = false;
 
-        if (now < _nextRefresh) return;
-        _nextRefresh = now + RefreshIntervalMs;
-
+        // Events only report changes, so the current set is also read here.
+        _activeSet = GameController.GetActiveWeaponSet() ?? 0;
         _skills = GameController.GetEquippedGrantedSkills();
     }
 

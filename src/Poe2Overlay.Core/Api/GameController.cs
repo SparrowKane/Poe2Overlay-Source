@@ -66,6 +66,13 @@ public sealed class GameController
     public event Action<int>? PlayerLevelUp;
     /// <summary>Fired on the tick thread when the local player transitions from alive to dead.</summary>
     public event Action? PlayerDied;
+    /// <summary>Fired on the tick thread, once per gear slot, when its item changes. Not fired for flasks or charms.</summary>
+    public event Action<GearChange>? GearChanged;
+    /// <summary>Fired on the tick thread when the active weapon set changes (passes 1 or 2).</summary>
+    public event Action<int>? WeaponSetChanged;
+
+    private readonly GearTracker _gearTracker = new();
+    private int? _lastWeaponSet;
 
     public GameController(MemoryReader memory, OffsetStore offsets, GameReader reader, PlayerTracker playerTracker,
         string dataDirectory, Action<string> log)
@@ -106,31 +113,54 @@ public sealed class GameController
     public IReadOnlyList<BuffInfo> Buffs { get { _wantBuffs = true; return _buffs; } }
 
     /// <summary>
-    /// The skills an item grants, with their levels while it is equipped. <paramref name="item"/> is the item entity
-    /// itself (for a ground drop, the one inside the WorldItem). This reads the inventories and the character's skills
-    /// on every call: use it from Tick and keep the result, not every frame.
+    /// Base type, size, rarity, mods and granted skills of an item. <paramref name="entity"/> may be the item itself or
+    /// a ground drop (WorldItem); null when the item inside a drop cannot be read. Inventories and skills are shared
+    /// between calls, but the item is read each time: use it from Tick and keep the result.
     /// </summary>
-    public IReadOnlyList<GrantedSkill> GetGrantedSkills(Entity item)
+    public ItemDetails? GetItemInfo(Entity entity)
     {
-        var inventory = ServerDataReader.Read(Memory, Reader)?.Inventories.FirstOrDefault(inv =>
-            GrantedSkills.IsGearSlot((InventoryId)inv.InventoryId)
-            && inv.Items.Any(i => i.ItemEntityAddress == item.Address));
+        var item = entity.GetComponent<Poe2Overlay.Core.Entities.Components.WorldItem>() is { } drop
+            ? drop.ReadItemEntity(Reader)
+            : entity;
+        if (item is null) return null;
 
-        return Resolve(item,
-            inventory is null ? Array.Empty<ActiveSkillLevel>() : ReadActiveSkillLevels(),
-            (InventoryId?)inventory?.InventoryId);
+        var baseComponent = item.GetComponent<Poe2Overlay.Core.Entities.Components.Base>();
+        var type = baseComponent?.BaseItemType;
+        var repoe = baseComponent?.RePoEItem;
+        var slot = FindSlot(item.Address);
+        var mods = ReadMods(item);
+
+        return new ItemDetails(
+            item.Address,
+            item.Path,
+            type?.Name is { Length: > 0 } typeName ? typeName : repoe?.Name ?? baseComponent?.Name ?? string.Empty,
+            type?.Width is > 0 and var width ? width : repoe?.InventoryWidth ?? 0,
+            type?.Height is > 0 and var height ? height : repoe?.InventoryHeight ?? 0,
+            item.Rarity,
+            slot,
+            mods,
+            Resolve(repoe, mods, slot),
+            type,
+            repoe);
     }
 
+    /// <summary>The same for an item entity address, such as <see cref="InventoryItemInfo.ItemEntityAddress"/>.</summary>
+    public ItemDetails? GetItemInfo(nint itemAddress) =>
+        ReadEntityAt(itemAddress) is { } item ? GetItemInfo(item) : null;
+
     /// <summary>
-    /// The granted skills of everything in the gear slots, in slot order. Reads the inventories and the character's
-    /// skills once: use it from Tick and keep the result.
+    /// The skills an item grants, with their levels while it is equipped. <paramref name="item"/> is the item entity
+    /// itself (for a ground drop, the one inside the WorldItem). Use it from Tick and keep the result.
     /// </summary>
+    public IReadOnlyList<GrantedSkill> GetGrantedSkills(Entity item) =>
+        Resolve(item.GetComponent<Poe2Overlay.Core.Entities.Components.Base>()?.RePoEItem, ReadMods(item), FindSlot(item.Address));
+
+    /// <summary>The granted skills of everything in the gear slots, in slot order. Use it from Tick and keep the result.</summary>
     public IReadOnlyList<EquippedGrantedSkill> GetEquippedGrantedSkills()
     {
-        var data = ServerDataReader.Read(Memory, Reader);
+        var data = SharedInventories();
         if (data is null) return Array.Empty<EquippedGrantedSkill>();
 
-        var activeSkills = ReadActiveSkillLevels();
         var result = new List<EquippedGrantedSkill>();
         foreach (var inventory in data.Inventories.OrderBy(inv => inv.InventoryId))
         {
@@ -140,11 +170,43 @@ public sealed class GameController
             foreach (var info in inventory.Items)
             {
                 if (ReadEntityAt(info.ItemEntityAddress) is not { } item) continue;
-                foreach (var skill in Resolve(item, activeSkills, slot))
+                var repoe = item.GetComponent<Poe2Overlay.Core.Entities.Components.Base>()?.RePoEItem;
+                foreach (var skill in Resolve(repoe, ReadMods(item), slot))
                     result.Add(new EquippedGrantedSkill(slot, skill));
             }
         }
         return result;
+    }
+
+    // One read of the inventories and skills serves every caller until it is SlowReadIntervalMs old.
+    private sealed record Shared<T>(long At, T Value);
+    private readonly object _sharedLock = new();
+    private Shared<ServerDataSnapshot?>? _sharedInventories;
+    private Shared<IReadOnlyList<ActiveSkillLevel>>? _sharedSkills;
+
+    private T ReadShared<T>(ref Shared<T>? cache, Func<T> read)
+    {
+        lock (_sharedLock)
+        {
+            var now = Environment.TickCount64;
+            if (cache is null || now - cache.At >= SlowReadIntervalMs) cache = new Shared<T>(now, read());
+            return cache.Value;
+        }
+    }
+
+    private ServerDataSnapshot? SharedInventories() =>
+        ReadShared(ref _sharedInventories, () => ServerDataReader.Read(Memory, Reader));
+
+    private void ClearShared()
+    {
+        lock (_sharedLock) { _sharedInventories = null; _sharedSkills = null; }
+    }
+
+    private InventoryId? FindSlot(nint itemAddress)
+    {
+        var inventory = SharedInventories()?.Inventories
+            .FirstOrDefault(inv => inv.Items.Any(i => i.ItemEntityAddress == itemAddress));
+        return inventory is null ? null : (InventoryId)inventory.InventoryId;
     }
 
     /// <summary>The weapon set the character has active (1 or 2), or null when it cannot be read.</summary>
@@ -154,17 +216,21 @@ public sealed class GameController
         return stats?.CurrentWeaponIndex switch { 0 => 1, 1 => 2, _ => null };
     }
 
-    private static IReadOnlyList<GrantedSkill> Resolve(Entity item, IReadOnlyList<ActiveSkillLevel> activeSkills, InventoryId? slot)
-    {
-        var baseItem = item.GetComponent<Poe2Overlay.Core.Entities.Components.Base>()?.RePoEItem;
-        var mods = item.GetComponent<Poe2Overlay.Core.Entities.Components.Mods>()?.AllMods
-            ?? item.GetComponent<Poe2Overlay.Core.Entities.Components.ObjectMagicProperties>()?.AllMods
-            ?? Array.Empty<Poe2Overlay.Core.Entities.Components.ItemMod>();
+    private static IReadOnlyList<Poe2Overlay.Core.Entities.Components.ItemMod> ReadMods(Entity item) =>
+        item.GetComponent<Poe2Overlay.Core.Entities.Components.Mods>()?.AllMods
+        ?? item.GetComponent<Poe2Overlay.Core.Entities.Components.ObjectMagicProperties>()?.AllMods
+        ?? Array.Empty<Poe2Overlay.Core.Entities.Components.ItemMod>();
 
-        return GrantedSkills.Resolve(
+    // Skills are only needed for levels, so they are not read for an item outside the gear slots.
+    private IReadOnlyList<GrantedSkill> Resolve(RePoEBaseItem? baseItem,
+        IReadOnlyList<Poe2Overlay.Core.Entities.Components.ItemMod> mods, InventoryId? slot) =>
+        GrantedSkills.Resolve(
             baseItem is null ? Array.Empty<string>() : RePoEData.GrantedSkillNames(baseItem),
-            mods.Select(m => m.Id), activeSkills, slot);
-    }
+            mods.Select(m => m.Id),
+            slot is { } s && GrantedSkills.IsGearSlot(s)
+                ? ReadShared(ref _sharedSkills, ReadActiveSkillLevels)
+                : Array.Empty<ActiveSkillLevel>(),
+            slot);
 
     private Entity? ReadEntityAt(nint address)
     {
@@ -326,6 +392,9 @@ public sealed class GameController
         _ingame = null;
         _camera = null;
         _map = null;
+        ClearShared();
+        _gearTracker.Reset();
+        _lastWeaponSet = null;
     }
 
     /// <summary>Called by the Host once per tick, after the player tracker, before the plugins' Tick().</summary>
@@ -344,6 +413,7 @@ public sealed class GameController
             _area = null;
             _worldArea = null;
             _serverData = null;
+            ClearShared();
             _nextEntityRead = 0; // re-read now so plugins never see the old area's entities after AreaChange
             _nextSlowRead = 0;   // re-read area, world area, server data, terrain, and buffs on this same tick
             _lastEntityAddrs.Clear();
@@ -394,8 +464,9 @@ public sealed class GameController
         {
             if (_wantArea) _area = Reader.ReadAreaSummary();
             if (_wantWorldArea && _worldArea is null) _worldArea = WorldAreaReader.Read(Memory, Reader);
-            if (_wantServerData) _serverData = ServerDataReader.Read(Memory, Reader);
+            if (_wantServerData) _serverData = SharedInventories();
             if (_wantTerrain) UpdateTerrain();
+            DispatchGearEvents();
             if (_wantBuffs)
             {
                 _buffs = Reader.ReadPlayerBuffs() ?? (IReadOnlyList<BuffInfo>)Array.Empty<BuffInfo>();
@@ -406,6 +477,34 @@ public sealed class GameController
         {
             _log($"[controller] read failed: {ex.Message}");
         }
+    }
+
+    // Reads nothing unless a plugin has subscribed.
+    private void DispatchGearEvents()
+    {
+        if (GearChanged is not null)
+        {
+            var changes = _gearTracker.Update(SharedInventories(), Fingerprint);
+            // Skill levels follow gear, so handlers must not get the ones read before the change.
+            if (changes.Count > 0) lock (_sharedLock) _sharedSkills = null;
+            foreach (var change in changes)
+                SafeRaise(GearChanged, change, nameof(GearChanged));
+        }
+
+        if (WeaponSetChanged is not null && GetActiveWeaponSet() is { } set)
+        {
+            if (_lastWeaponSet is { } last && last != set)
+                SafeRaise(WeaponSetChanged, set, nameof(WeaponSetChanged));
+            _lastWeaponSet = set;
+        }
+    }
+
+    // What makes an item the same item across loads: its path, rarity and rolled mods.
+    private string? Fingerprint(nint itemAddress)
+    {
+        if (ReadEntityAt(itemAddress) is not { Path.Length: > 0 } item) return null;
+        var mods = ReadMods(item).Select(m => $"{m.Category}:{m.Id}={string.Join(",", m.Values)}");
+        return $"{item.Path}|{item.Rarity}|{string.Join(";", mods)}";
     }
 
     private void DispatchEntityEvents()

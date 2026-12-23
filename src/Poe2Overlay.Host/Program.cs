@@ -5,6 +5,7 @@ using Poe2Overlay.Core.Game;
 using Poe2Overlay.Core.Memory;
 using Poe2Overlay.Core.Offsets;
 using Poe2Overlay.Core.Plugins;
+using Poe2Overlay.Core.Updates;
 using Poe2Overlay.Host;
 
 var logBuffer = new LogBuffer(200);
@@ -34,6 +35,7 @@ while ((game = GameProcess.Attach(offsets.ProcessNames)) is null)
     Thread.Sleep(1000);
 }
 LogLine($"Attached to {game.Process.ProcessName}. Base 0x{game.BaseAddress:X}, size 0x{game.ModuleSize:X}");
+var gamePatched = false;
 CheckGameBuild();
 
 var memory = new MemoryReader(game);
@@ -58,8 +60,12 @@ reader.EnsureResolved();
 
 var tracker = new PlayerTracker(reader, LogLine);
 var controller = new GameController(memory, offsets, reader, tracker, dataDirectory, LogLine);
+controller.GearChanged += c => LogLine($"[gear] {c.Slot}: 0x{c.OldItem:X} -> 0x{c.NewItem:X}");
+controller.WeaponSetChanged += set => LogLine($"[gear] weapon set {set}");
 Poe2Overlay.Core.Entities.Components.StatNames.TryLoad(Path.Combine(dataDirectory, "stat_names.json"), LogLine);
 RePoEData.LoadFromDirectory(Path.Combine(dataDirectory, "repoe"), LogLine);
+var updates = args.Contains("--no-update-check") ? null : new UpdateChecker(dataDirectory, LogLine);
+if (updates is not null) _ = Task.Run(updates.CheckAsync);
 var ctx = new PluginContext
 {
     Memory = memory,
@@ -73,10 +79,16 @@ var ctx = new PluginContext
 
 var pluginsDir = Path.Combine(baseDir, "plugins");
 var loader = new PluginLoader();
-loader.LoadFromCollectible(pluginsDir, ctx);
+// Plugins stay unloaded until 'verify' passes on this build. Set to false to remove the gate.
+const bool RequireVerifiedBuild = true;
+var gate = new PluginGate(RequireVerifiedBuild && !args.Contains("--no-plugin-gate"),
+    Path.Combine(dataDirectory, "verified-build.txt"), BuildFingerprint());
+if (gate.IsOpen) loader.LoadFromCollectible(pluginsDir, ctx);
+else LogLine("[gate] plugins are not loaded: this game build and these offsets have not passed 'verify' yet.");
 OverlayMenu menu = null!;
 void ReloadPluginsCommand()
 {
+    if (!gate.IsOpen) { LogLine("[gate] plugins stay unloaded until 'verify' passes."); return; }
     LogLine("[plugin] reloading plugins...");
     loader.ReloadCollectible(pluginsDir, ctx, beforeUnload: () => menu?.SaveAll());
     LogLine($"[plugin] reload complete ({loader.Plugins.Count} plugins loaded).");
@@ -84,7 +96,10 @@ void ReloadPluginsCommand()
 var diagContext = new OverlayDiagnosticsContext
 {
     Logs = logBuffer,
-    StatusText = () => $"Offsets: {offsets.GameVersion}  |  Game: {reader.Status}",
+    StatusText = () => $"Offsets: {offsets.GameVersion}  |  Game: {reader.Status}"
+        + (gamePatched ? "  |  Game patched: check verify" : "")
+        + (gate.IsOpen ? "" : "  |  Plugins locked until 'verify' passes")
+        + (updates?.PendingCount > 0 ? "  |  Updates: type 'updates'" : ""),
     ReloadOffsets = ReloadOffsetsCommand,
     ReloadPlugins = ReloadPluginsCommand,
 };
@@ -128,6 +143,22 @@ var snapshot = new List<(string Label, nint Address, byte[] Data)>(); // used by
 var lastUiHoverSnap = new Dictionary<string, nint>(StringComparer.Ordinal);
 
 // ---- Command prompt (read-only helpers for exploring the game) ----
+// After a patch, or while plugins are locked, run 'verify' by itself once the character can be read.
+if (gamePatched || !gate.IsOpen) _ = Task.Run(async () =>
+{
+    for (var second = 0; game.IsAlive; second++)
+    {
+        if (reader.EnsureResolved() && reader.ReadLocalPlayer() != 0) break;
+        if (second == 120) LogLine($"[build] still no readable character ({reader.Status}). If you are in game, run 'state' and 'player'.");
+        await Task.Delay(1000);
+    }
+    if (!game.IsAlive) return;
+    await Task.Delay(5000); // let the area finish loading
+    LogLine("[build] running 'verify' for this build.");
+    try { VerifyCommand(); }
+    catch (Exception ex) { LogLine($"[build] verify failed: {ex.Message}"); }
+});
+
 var commandThread = new Thread(() => RunCommands()) { IsBackground = true };
 commandThread.Start();
 
@@ -146,6 +177,7 @@ void RunCommands()
             switch (parts[0].ToLowerInvariant())
             {
                 case "stamp": StampCommand(parts); break;
+                case "updates": UpdatesCommand(parts); break;
                 case "base": Console.WriteLine($"Base 0x{game!.BaseAddress:X}, size 0x{game.ModuleSize:X}"); break;
                 case "state": StateCommand(); break;
                 case "verify": VerifyCommand(); break;
@@ -179,7 +211,7 @@ void RunCommands()
 void PrintHelp() => Console.WriteLine(
     "Commands:  verify | state | player | buffs | ebuffs [hexaddr] | stats [max] | skills | mods [hexaddr] | baseprobe <hexaddr> | plugins [reload|resetall|reset <name>] | reloadoffsets\n" +
     "           repoe [area|item|buff <id>] | serverdata | inventory [id] | inspect <worlditems|shrines|portals|actor|monoliths|doors> | uihover [sec]\n" +
-    "           entities [max] | heapscan | unique [hexaddr] | read <hexaddr> <int|uint|long|float|ptr|str16|str8> | base | stamp [version]\n" +
+    "           updates [seen] | entities [max] | heapscan | unique [hexaddr] | read <hexaddr> <int|uint|long|float|ptr|str16|str8> | base | stamp [version]\n" +
     "           snap <component|all|0xaddr> [bytes] | diff [up]    (find which field changes in game, for example experience)");
 
 string Rva(nint address)
@@ -499,29 +531,24 @@ void ModsCommand(string[] p)
         if (target is null) { Console.WriteLine($"Hovered entity 0x{hovered.Address:X} is not in EntityList."); return; }
     }
 
-    // A ground drop is a WorldItem wrapper; the mods and base type are on the item entity inside it.
-    if (target.GetComponent<Poe2Overlay.Core.Entities.Components.WorldItem>() is { } worldItem)
+    if (controller!.GetItemInfo(target) is not { } details)
     {
-        var item = worldItem.ReadItemEntity(reader!);
-        if (item is null) { Console.WriteLine($"World item 0x{target.Address:X}: could not read the item inside it."); return; }
-        target = item;
+        Console.WriteLine($"World item 0x{target.Address:X}: could not read the item inside it.");
+        return;
     }
 
-    var baseComp = target.GetComponent<Poe2Overlay.Core.Entities.Components.Base>();
-    if (baseComp?.BaseItemType is { } bt)
+    if (details.BaseItemType is { } bt)
         Console.WriteLine($"BaseItemType: {bt.Name} ({bt.Id})  size={bt.Width}x{bt.Height}  dropLvl={bt.DropLevel}  domain={bt.ModDomain}  corrupted={bt.IsCorrupted}");
-    else if (baseComp?.RePoEItem is { } info)
+    else if (details.RePoE is { } info)
         Console.WriteLine($"Base item (RePoE): {info.Name} [{info.ItemClass}]  size={info.InventoryWidth}x{info.InventoryHeight}  dropLvl={info.DropLevel}");
 
-    var mods = target.GetComponent<Poe2Overlay.Core.Entities.Components.Mods>()?.AllMods
-        ?? target.GetComponent<Poe2Overlay.Core.Entities.Components.ObjectMagicProperties>()?.AllMods
-        ?? Array.Empty<Poe2Overlay.Core.Entities.Components.ItemMod>();
+    Console.WriteLine($"Item: {details.BaseName}  size={details.Width}x{details.Height}  rarity={details.Rarity}  slot={details.Slot?.ToString() ?? "-"}");
 
-    foreach (var skill in controller!.GetGrantedSkills(target))
+    foreach (var skill in details.GrantedSkills)
         Console.WriteLine($"Grants skill: {skill}");
 
-    Console.WriteLine($"Entity 0x{target.Address:X} ({target.Path}) — {mods.Count} mods:");
-    foreach (var m in mods)
+    Console.WriteLine($"Entity 0x{details.Address:X} ({details.Path}) — {details.Mods.Count} mods:");
+    foreach (var m in details.Mods)
         Console.WriteLine($"  [{m.Category,-9}] {m.GenerationType,-10} lvl {m.Level,2}  {m.Id,-32} \"{m.Name}\"  values=[{string.Join(", ", m.Values)}]");
 }
 
@@ -642,6 +669,25 @@ void VerifyCommand()
         Console.WriteLine($"Saved to {historyPath}");
     }
     catch (Exception ex) { Console.WriteLine($"Could not save the results: {ex.Message}"); }
+
+    if (failed == 0 && !gate.IsOpen)
+    {
+        try { gate.MarkVerified(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LogLine($"[gate] could not save the result: {ex.Message}"); }
+        LogLine("[gate] 'verify' passed: loading plugins.");
+        ReloadPluginsCommand();
+    }
+}
+
+string BuildFingerprint()
+{
+    uint buildTime = 0;
+    var dos = game!.ReadBytes(game.BaseAddress, 0x40);
+    if (dos is not null && game.ReadBytes(game.BaseAddress + BitConverter.ToInt32(dos, 0x3C), 12) is { } header)
+        buildTime = BitConverter.ToUInt32(header, 8);
+    return PluginGate.Fingerprint(game.ModuleSize, buildTime,
+        File.ReadAllText(Path.Combine(baseDir, "config", "offsets.json")),
+        File.ReadAllBytes(Path.Combine(baseDir, "GameOffsets.dll")));
 }
 
 // Looks for the BaseItemTypes row near an item's Base component. That table's Id is the item's full metadata path,
@@ -925,6 +971,8 @@ void CheckGameBuild()
 {
     var running = (long)game!.ModuleSize;
     var expected = offsets.ExpectedModuleSize;
+    // A patch can keep the module size, so a stamped build timestamp is compared as well.
+    var versionChanged = offsets.GameVersion.StartsWith("build-20", StringComparison.Ordinal) && DetectGameVersion() != offsets.GameVersion;
 
     var fileVersion = "";
     try { fileVersion = game.MainModule.FileVersionInfo.FileVersion ?? ""; } catch { /* not available */ }
@@ -932,11 +980,25 @@ void CheckGameBuild()
 
     if (expected is null)
         Console.WriteLine("[build] offsets.json has no gameVersion/moduleSize yet. Once 'player' shows your character correctly, type 'stamp' to record this build and turn on the patch check.");
-    else if (expected == running)
+    else if (expected == running && !versionChanged)
         Console.WriteLine($"[build] the game's module size matches offsets.json (0x{running:X}).");
     else
-        Console.WriteLine($"[build] WARNING: the game's module size is 0x{running:X} but offsets.json was verified against 0x{expected:X}. " +
-                          "The game has probably been patched, so offsets and signatures may be outdated. Plugins will still run.");
+    {
+        gamePatched = true;
+        LogLine($"[build] WARNING: the running game (size 0x{running:X}) does not match offsets.json ({offsets.GameVersion}, 0x{expected:X}). " +
+                "The game has probably been patched, so offsets and signatures may be outdated. Plugins will still run.");
+    }
+}
+
+void UpdatesCommand(string[] p)
+{
+    if (updates is null) { Console.WriteLine("Update checks are off (--no-update-check)."); return; }
+    if (p.Length > 1 && p[1].Equals("seen", StringComparison.OrdinalIgnoreCase))
+    {
+        updates.MarkUpstreamSeen();
+        Console.WriteLine("Upstream commits marked as reviewed.");
+    }
+    updates.CheckAsync().GetAwaiter().GetResult();
 }
 
 // stamp: records the running game's version and module size in offsets.json (project copy and the build copy), so the patch
