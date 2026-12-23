@@ -50,13 +50,25 @@ public sealed class SpikeLog
                 : "";
             var line = string.Create(CultureInfo.InvariantCulture,
                 $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {source}  {ms:0} ms (limit {limitMs:0}, gc {gcMs:0} ms)  likely: {cause}{repeats}");
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-                if (File.Exists(_path) && new FileInfo(_path).Length > MaxBytes) File.Move(_path, _path + ".old", true);
-                File.AppendAllText(_path, line + Environment.NewLine);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* logging must never stop the program */ }
+            Append(line);
         }
+    }
+
+    /// <summary>Appends a line with the time, whatever its duration and without the repeat limit.</summary>
+    public void Note(string text)
+    {
+        lock (_lock)
+            Append(string.Create(CultureInfo.InvariantCulture, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {text}"));
+    }
+
+    private void Append(string line)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            if (File.Exists(_path) && new FileInfo(_path).Length > MaxBytes) File.Move(_path, _path + ".old", true);
+            File.AppendAllText(_path, line + Environment.NewLine);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* logging must never stop the program */ }
     }
 }

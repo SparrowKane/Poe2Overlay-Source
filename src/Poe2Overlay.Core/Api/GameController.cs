@@ -33,6 +33,8 @@ public sealed class GameController
     private volatile bool _wantTerrain;
     private volatile string _terrainStatus = "not read yet";
     private (nint Area, uint Hash) _terrainArea;
+    private Task<(TerrainData? Data, string Status, double Ms)>? _terrainRead; // the read in progress, if any
+    private (nint Area, uint Hash) _terrainReadKey;
     private sealed record MapRead(long At, LargeMapView? View);
     private volatile MapRead? _map;
     private static readonly int ShiftAt = Layout.Off<MapUiElementOffset>(nameof(MapUiElementOffset.Shift), 0x350);
@@ -95,6 +97,12 @@ public sealed class GameController
     /// <summary>Called after each timed section with its name, its time and the garbage collection pause within it.</summary>
     public Action<string, double, double>? Timed { get; set; }
 
+    /// <summary>Time of each part of the last slow read that took a millisecond or more.</summary>
+    public string SlowReadDetail { get; private set; } = "";
+
+    /// <summary>Called on the tick thread when terrain has been read in the background, with the time it took.</summary>
+    public Action<double>? TerrainRead { get; set; }
+
     private void Measure(Timing timing, string name, long start, TimeSpan gcStart) =>
         Timed?.Invoke(name, timing.Add(start), (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds);
 
@@ -128,6 +136,7 @@ public sealed class GameController
             _buffs = Array.Empty<BuffInfo>();
             _terrain = null;
             _terrainArea = default;
+            _terrainRead = null;
             _terrainStatus = "not read yet";
             _ingame = null;
             _camera = null;
@@ -440,16 +449,44 @@ public sealed class GameController
     /// <summary>Environment.TickCount64 when <see cref="Buffs"/> was last read; lets a plugin count timers down smoothly between reads.</summary>
     public long BuffsReadAt => Volatile.Read(ref _buffsReadAt);
 
-    // Copied once per area; a failed read (for example mid-load) is retried on the next slow tick.
+    // Copied once per area, on a background thread because it takes many reads. A failed read (for example mid-load)
+    // is retried on the next slow tick.
     private void UpdateTerrain()
     {
         var summary = Reader.ReadAreaSummary();
-        if (summary is null) { _terrain = null; _terrainStatus = "not in a game area"; return; }
+        if (summary is null) { _terrain = null; _terrainRead = null; _terrainStatus = "not in a game area"; return; }
         var key = (summary.AreaInstance, summary.Hash);
         if (_terrain is not null && key == _terrainArea) return;
-        _terrain = TerrainReader.Read(Memory, Reader, summary.AreaInstance, out var status);
-        _terrainArea = key;
+        if (_terrainRead is not null && key == _terrainReadKey) return;
+
+        _terrain = null;
+        _terrainStatus = "loading";
+        _terrainReadKey = key;
+        var area = summary.AreaInstance;
+        _terrainRead = Task.Run(() =>
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            var data = TerrainReader.Read(Memory, Reader, area, out var status);
+            return (data, status, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        });
+    }
+
+    // Picks up a finished background read. Called every tick.
+    private void TakeTerrain()
+    {
+        if (_terrainRead is not { IsCompleted: true } finished) return;
+        _terrainRead = null;
+        if (!finished.IsCompletedSuccessfully)
+        {
+            _terrainStatus = $"read failed: {finished.Exception?.GetBaseException().Message}";
+            return;
+        }
+
+        var (data, status, ms) = finished.Result;
+        _terrain = data;
+        _terrainArea = _terrainReadKey;
         _terrainStatus = status;
+        if (data is not null) TerrainRead?.Invoke(ms);
     }
 
     /// <summary>Applies reloaded offsets to the readers that keep their own copy of them.</summary>
@@ -465,6 +502,7 @@ public sealed class GameController
         _ingame = null;
         _camera = null;
         _map = null;
+        _terrainRead = null; // it may be using the old offsets
         ClearShared();
         _gearTracker.Reset();
         _lastWeaponSet = null;
@@ -493,6 +531,7 @@ public sealed class GameController
             _map = null;
             _terrain = null;
             _terrainArea = default;
+            _terrainRead = null; // a read of the old area is thrown away
             _area = null;
             _worldArea = null;
             _serverData = null;
@@ -516,6 +555,8 @@ public sealed class GameController
                 SafeRaise(PlayerLevelUp, local.Level, nameof(PlayerLevelUp));
             if (local.Level > 0) _lastPlayerLevel = local.Level;
         }
+
+        TakeTerrain();
 
         var now = Environment.TickCount64;
         if (_wantIngame)
@@ -551,23 +592,39 @@ public sealed class GameController
 
         var slowStart = System.Diagnostics.Stopwatch.GetTimestamp();
         var slowGc = GC.GetTotalPauseDuration();
+        var parts = new List<string>();
+        var partStart = slowStart;
+        void Part(string name)
+        {
+            var end = System.Diagnostics.Stopwatch.GetTimestamp();
+            var ms = System.Diagnostics.Stopwatch.GetElapsedTime(partStart, end).TotalMilliseconds;
+            if (ms >= 1) parts.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} {ms:0} ms"));
+            partStart = end;
+        }
         try
         {
             if (_wantArea) _area = Reader.ReadAreaSummary();
+            Part("area");
             if (_wantWorldArea && _worldArea is null) _worldArea = WorldAreaReader.Read(Memory, Reader);
+            Part("world area");
             if (_wantServerData) _serverData = SharedInventories();
+            Part("inventories");
             if (_wantTerrain) UpdateTerrain();
+            Part("terrain start");
             DispatchGearEvents();
+            Part("gear events");
             if (_wantBuffs)
             {
                 _buffs = Reader.ReadPlayerBuffs() ?? (IReadOnlyList<BuffInfo>)Array.Empty<BuffInfo>();
                 Volatile.Write(ref _buffsReadAt, Environment.TickCount64);
             }
+            Part("buffs");
         }
         catch (Exception ex)
         {
             _log($"[controller] read failed: {ex.Message}");
         }
+        SlowReadDetail = string.Join(", ", parts);
         Measure(_slowTime, "Slow reads", slowStart, slowGc);
     }
 

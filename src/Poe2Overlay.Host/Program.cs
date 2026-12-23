@@ -89,12 +89,16 @@ if (spikes is not null)
     controller.Timed = (name, ms, gc) => spikes.Report($"core: {name}", ms, SpikeLog.TickLimitMs, gc, name switch
     {
         "Entities" => $"reading the entity list ({controller.EntityCount} entities)",
-        "Slow reads" => "inventory, terrain or buff reads",
+        "Slow reads" => controller.SlowReadDetail,
         _ => "camera and UI reads",
     });
     loader.Timed = (plugin, phase, ms, gc) => spikes.Report($"plugin: {plugin} {phase}", ms,
         phase == "Render" ? SpikeLog.DrawLimitMs : SpikeLog.TickLimitMs, gc,
         phase == "Render" ? "the plugin's drawing code" : "the plugin's update code, including game reads it makes");
+    controller.TerrainRead = ms =>
+        spikes.Note(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"terrain: read in {ms:0} ms (in the background)"));
+    SettingsStore.Saved = (file, ms, changes) =>
+        spikes.Note(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"settings: wrote {file} in {ms:0} ms ({changes})"));
 }
 // Plugins stay unloaded until 'verify' passes on this build. Set to false to remove the gate.
 const bool RequireVerifiedBuild = true;
@@ -1327,7 +1331,7 @@ var tickThread = new Thread(() =>
                 var start = System.Diagnostics.Stopwatch.GetTimestamp();
                 menu.SaveAll();
                 spikes?.Report("core: Autosave", System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds,
-                    SpikeLog.TickLimitMs, (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds, "writing settings to disk");
+                    SpikeLog.TickLimitMs, (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds, "preparing settings for saving");
             }
             catch (Exception ex) { Console.WriteLine($"[settings] autosave failed: {ex.Message}"); }
         }
@@ -1376,3 +1380,4 @@ else
 lock (autoReloadGate) { autoReloadTimer?.Dispose(); autoReloadTimer = null; }
 menu.SaveAll();
 loader.ShutdownAll();
+if (!SettingsStore.Flush(10_000)) Console.WriteLine("[settings] not every file was saved in time.");

@@ -186,13 +186,20 @@ public sealed class Stats : EntityComponent
     public IReadOnlyDictionary<int, int> StatsChangedByItems => ReadList(ByItemsAt);
     public IReadOnlyDictionary<int, int> StatsChangedByBuffsAndActions => ReadList(ByBuffsAt);
 
-    /// <summary>Both lists added together per key (cached for ~4 ms per component).</summary>
-    public IReadOnlyDictionary<int, int> AllStats => _allStatsCache.GetOrAdd(() =>
+    /// <summary>Every key of both lists, combined by <see cref="Combine"/> (cached for ~4 ms per component).</summary>
+    public IReadOnlyDictionary<int, int> AllStats =>
+        _allStatsCache.GetOrAdd(() => Combine(ReadList(ByItemsAt), ReadList(ByBuffsAt)));
+
+    /// <summary>
+    /// One value per key, never a sum: the buffs/actions value when present, otherwise the items value (as GameHelper2
+    /// does). The lists repeat each other (maximum life is in both), so adding them counts a stat twice.
+    /// </summary>
+    public static Dictionary<int, int> Combine(IReadOnlyDictionary<int, int> byItems, IReadOnlyDictionary<int, int> byBuffs)
     {
-        var all = new Dictionary<int, int>(ReadList(ByItemsAt));
-        foreach (var (k, v) in ReadList(ByBuffsAt)) all[k] = all.GetValueOrDefault(k) + v;
+        var all = new Dictionary<int, int>(byItems);
+        foreach (var (k, v) in byBuffs) all[k] = v;
         return all;
-    });
+    }
 
     /// <summary>0 or 1: which weapon set is active.</summary>
     public int CurrentWeaponIndex => Read<int>(WeaponAt);
@@ -200,8 +207,8 @@ public sealed class Stats : EntityComponent
     /// <summary>True while the player is in a shapeshift form.</summary>
     public bool IsShapeshifted => Memory.ReadPointer(Address + ShapeshiftAt) != 0;
 
-    /// <summary>Combined value of one stat, 0 when it is absent.</summary>
-    public int GetValue(int key) => ReadList(ByItemsAt).GetValueOrDefault(key) + ReadList(ByBuffsAt).GetValueOrDefault(key);
+    /// <summary>Value of one stat as in <see cref="AllStats"/>, 0 when it is absent.</summary>
+    public int GetValue(int key) => AllStats.GetValueOrDefault(key);
 
     /// <summary>Combined value by stat id; 0 when absent or when no <see cref="StatNames"/> file is loaded.</summary>
     public int GetValue(string statId) => StatNames.TryKeyOf(statId, out var key) ? GetValue(key) : 0;

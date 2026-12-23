@@ -38,7 +38,7 @@ internal static class CrashSave
         var save = _save;
         if (save is null) return;
         // Run on a pool thread and give up after two seconds, so a stuck save can never keep a dying process alive.
-        try { Task.Run(save).Wait(2000); }
+        try { Task.Run(() => { save(); Poe2Overlay.Core.Api.SettingsStore.Flush(); }).Wait(2000); }
         catch { /* nothing more can be done at this point */ }
     }
 }

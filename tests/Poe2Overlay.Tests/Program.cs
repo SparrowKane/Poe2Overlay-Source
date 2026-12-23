@@ -359,11 +359,17 @@ try
     var bakSettings = new SampleSettings();
     bakSettings.MaxRange.Value = 77;
     SettingsStore.Save(bakSettings, bakPath);
+    Check("SettingsStore Flush waits for the file", SettingsStore.Flush() && File.Exists(bakPath));
     bakSettings.MaxRange.Value = 99;
     SettingsStore.Save(bakSettings, bakPath); // creates .bak with MaxRange = 77
+    SettingsStore.Flush();
     File.WriteAllText(bakPath, "{ broken !");
     var restored = SettingsStore.Load<SampleSettings>(bakPath);
     Check("SettingsStore restores from .bak on corrupt JSON", restored.MaxRange.Value == 77);
+
+    var combined = Poe2Overlay.Core.Entities.Components.Stats.Combine(
+        new Dictionary<int, int> { [1] = 583, [2] = 7 }, new Dictionary<int, int> { [1] = 583, [3] = 4 });
+    Check("Stats in both lists are not added twice", combined.Count == 3 && combined[1] == 583 && combined[2] == 7 && combined[3] == 4);
 
     var logBuf = new LogBuffer(capacity: 3);
     logBuf.Add("one");

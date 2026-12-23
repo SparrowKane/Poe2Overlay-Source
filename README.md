@@ -50,11 +50,12 @@ As in ExileCore, an `Entity` object lasts as long as the entity does, `Pos` is r
 `GameController.Terrain` is the area's walkable grid (`IsWalkable(x, y)`); `plugins/TerrainOverlay` draws it around
 the character. Turn it off in the menu once you have checked it.
 `GameController.LargeMap` gives the open map's centre and grid-to-pixel scale; `plugins/MapOverlay` draws the walls
+The walls are built in the background, so they can appear a moment after loading.
 and monsters on it. `TerrainData.HeightAt(x, y)` gives ground height.
 To add a component: write `public sealed class Foo : EntityComponent` in `Entities/Components.cs`. `plugins/MonsterOverlay` is the example.
 
 `Buffs.StatusEffects` lists an entity's effects (name, time left, charges, source id, flask slot), enriched with RePoE display name/description/category when `data/repoe/buffs.json` is loaded; `HasBuff(name)` and `GetBuff(name)` are shortcuts.
-`Stats` holds the (key, value) pairs the game keeps for an entity: `StatsChangedByItems`, `StatsChangedByBuffsAndActions`, `AllStats`, `GetValue`, `GetNamedStats`.
+`Stats` holds the (key, value) pairs the game keeps for an entity: `StatsChangedByItems`, `StatsChangedByBuffsAndActions`, `AllStats`, `GetValue`, `GetNamedStats`. `AllStats` and `GetValue` give one value per key (buffs/actions first, then items); the two lists repeat each other, so they are never added.
 `Base` exposes `RePoEItem` and `DisplayName` (live name with RePoE fallback).
 Keys are Stats.dat row indexes and the process has no names for them, so to look stats up by id put a JSON object such as
 `{"1234": "base_maximum_life"}` in `data/stat_names.json`; without it everything still works by number.
@@ -148,6 +149,10 @@ or deleting `bin/` never touches them. The Host finds the project root by walkin
 pass `--data <path>` or set the `POE2OVERLAY_DATA` environment variable. If no project root is found (for example a copied
 build folder), it falls back to a `data` folder next to the executable.
 
+Settings are saved by a background thread, so a slow disk does not pause updates or drawing. Saves still waiting are
+written before the program exits. While the performance log is on, each file written is listed in it with the time
+taken and the names of the settings that changed.
+
 ## Update and patch checks
 
 At startup the Host compares the downloaded RePoE files and `data/schema/_Core.gql` with their online copies, and checks both GameHelper repositories for new `GameOffsets` commits. It only notifies. The first check records the current commits without reporting them, so run `scripts/compare-offsets.ps1` once to see existing differences. Type `updates` to check again, `updates seen` to accept the new commits, or start with `--no-update-check` to skip.
@@ -177,6 +182,9 @@ The Diagnostics tab and the `plugins` console command show the last and peak tim
 tick thread: camera and UI, entities (with the count) and the slower reads. Reads made while drawing are not included.
 "Reset timings" clears the peaks. Reloading or unloading plugins also forgets which data was asked for, so it is only
 read again once something requests it.
+
+Terrain is read in the background after a load, so `GameController.Terrain` stays null a little longer. The performance
+log shows how long each terrain read took, and breaks a slow "Slow reads" line into its parts.
 
 ## Performance log (temporary)
 
