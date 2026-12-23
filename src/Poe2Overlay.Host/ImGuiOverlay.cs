@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using ClickableTransparentOverlay;
 using ImGuiNET;
 using Poe2Overlay.Core.Api;
+using Poe2Overlay.Core.Memory;
 using Poe2Overlay.Core.Plugins;
 
 namespace Poe2Overlay.Host;
@@ -16,8 +17,6 @@ namespace Poe2Overlay.Host;
 /// </summary>
 public sealed class ImGuiOverlay : Overlay, IOverlayCanvas
 {
-    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int L, T, R, B; }
-    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint processId);
 
@@ -99,10 +98,9 @@ public sealed class ImGuiOverlay : Overlay, IOverlayCanvas
 
     private void FollowGameWindow(IntPtr handle)
     {
-        if (handle == IntPtr.Zero || !GetWindowRect(handle, out var r)) return;
-        var position = new Point(r.L, r.T);
-        var size = new Size(r.R - r.L, r.B - r.T);
-        if (size.Width <= 0 || size.Height <= 0) return;
+        if (GameProcess.GetClientArea(handle) is not { } area) return;
+        var position = new Point(area.X, area.Y);
+        var size = new Size(area.Width, area.Height);
 
         // Only touch the window when the game window actually moved or resized.
         if (position != _lastPosition) { Position = position; _lastPosition = position; }

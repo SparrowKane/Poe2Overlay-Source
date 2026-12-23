@@ -53,8 +53,7 @@ public sealed class GameController
     private long _buffsReadAt;
     private int _lastPlayerLevel;
     private bool _lastPlayerAlive;
-    private HashSet<nint> _lastEntityAddrs = new();
-    private Dictionary<nint, Entity> _lastEntityMap = new();
+    private HashSet<Entity> _lastEntities = new();
 
     /// <summary>Fired on the tick thread when the area changes (passes the new <see cref="AreaChangeCount"/>).</summary>
     public event Action<int>? AreaChanged;
@@ -70,6 +69,75 @@ public sealed class GameController
     public event Action<GearChange>? GearChanged;
     /// <summary>Fired on the tick thread when the active weapon set changes (passes 1 or 2).</summary>
     public event Action<int>? WeaponSetChanged;
+
+    // Held by Update and ResetRequests, so a reset never lands in the middle of a tick's reads.
+    private readonly object _updateLock = new();
+
+    private sealed class Timing
+    {
+        private double _last, _max;
+        public double Add(long start)
+        {
+            var ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            Volatile.Write(ref _last, ms);
+            if (ms > Volatile.Read(ref _max)) Volatile.Write(ref _max, ms);
+            return ms;
+        }
+        public void ResetMax() => Volatile.Write(ref _max, 0);
+        public override string ToString() => $"{Volatile.Read(ref _last):0.00} ms (max {Volatile.Read(ref _max):0.00})";
+    }
+    private readonly Timing _updateTime = new(), _uiTime = new(), _entityTime = new(), _slowTime = new();
+
+    /// <summary>Last and peak time of the framework's own reads on the tick thread. Reads made while drawing are not included.</summary>
+    public string TimingSummary =>
+        $"Core update: {_updateTime}\nCamera and UI: {_uiTime}\nEntities ({_entities.Count}): {_entityTime}\nSlow reads: {_slowTime}";
+
+    /// <summary>Called after each timed section with its name, its time and the garbage collection pause within it.</summary>
+    public Action<string, double, double>? Timed { get; set; }
+
+    private void Measure(Timing timing, string name, long start, TimeSpan gcStart) =>
+        Timed?.Invoke(name, timing.Add(start), (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds);
+
+    /// <summary>Entities in the last read. Unlike <see cref="Entities"/> this does not ask for more reads.</summary>
+    public int EntityCount => _entities.Count;
+
+    public void ResetTimings()
+    {
+        _updateTime.ResetMax();
+        _uiTime.ResetMax();
+        _entityTime.ResetMax();
+        _slowTime.ResetMax();
+    }
+
+    /// <summary>
+    /// Forgets what has been asked for and drops the data read for it, so nothing is read for plugins that are gone.
+    /// Call it after unloading plugins and before loading new ones; reading starts again on the next request.
+    /// </summary>
+    public void ResetRequests()
+    {
+        lock (_updateLock)
+        {
+            _wantArea = _wantWorldArea = _wantServerData = _wantBuffs = _wantEntities = false;
+            _wantTerrain = _wantIngame = false;
+            lock (_wrapLock) { _cache.Clear(); _wrappedFrom = null; _entityObjects = Array.Empty<Entity>(); }
+            _entities = Array.Empty<EntitySnapshot>();
+            _lastEntities.Clear();
+            _area = null;
+            _worldArea = null;
+            _serverData = null;
+            _buffs = Array.Empty<BuffInfo>();
+            _terrain = null;
+            _terrainArea = default;
+            _terrainStatus = "not read yet";
+            _ingame = null;
+            _camera = null;
+            _map = null;
+            _nextUiRead = _nextEntityRead = _nextSlowRead = 0;
+            ClearShared();
+            _gearTracker.Reset();
+            _lastWeaponSet = null;
+        }
+    }
 
     private readonly GearTracker _gearTracker = new();
     private int? _lastWeaponSet;
@@ -387,6 +455,11 @@ public sealed class GameController
     /// <summary>Applies reloaded offsets to the readers that keep their own copy of them.</summary>
     public void ReloadOffsets()
     {
+        lock (_updateLock) ApplyOffsets(); // not in the middle of a tick's reads
+    }
+
+    private void ApplyOffsets()
+    {
         Reader.ReloadOffsets();
         _ingameReader = new IngameStateReader(Reader, Memory, _uiReader, Offsets);
         _ingame = null;
@@ -399,6 +472,16 @@ public sealed class GameController
 
     /// <summary>Called by the Host once per tick, after the player tracker, before the plugins' Tick().</summary>
     public void Update()
+    {
+        lock (_updateLock)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { UpdateSnapshots(); }
+            finally { _updateTime.Add(start); }
+        }
+    }
+
+    private void UpdateSnapshots()
     {
         var previousArea = _areaChangeCount;
         try { Volatile.Write(ref _areaChangeCount, Reader.AreaChangeCount); } catch { /* keep the previous value */ }
@@ -416,8 +499,7 @@ public sealed class GameController
             ClearShared();
             _nextEntityRead = 0; // re-read now so plugins never see the old area's entities after AreaChange
             _nextSlowRead = 0;   // re-read area, world area, server data, terrain, and buffs on this same tick
-            _lastEntityAddrs.Clear();
-            _lastEntityMap.Clear();
+            _lastEntities.Clear();
             SafeRaise(AreaChanged, _areaChangeCount, nameof(AreaChanged));
         }
 
@@ -440,14 +522,20 @@ public sealed class GameController
         {
             var refreshUi = now >= _nextUiRead;
             if (refreshUi) _nextUiRead = now + SlowReadIntervalMs;
+            var uiStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            var uiGc = GC.GetTotalPauseDuration();
             try { _ingame = _ingameReader.Read(_ingame, refreshUi); }
             catch (Exception ex)
             {
                 if (ex.Message != _lastIngameFault) { _lastIngameFault = ex.Message; _log($"[controller] in-game state read failed: {ex.Message}"); }
             }
+            Measure(_uiTime, "Camera and UI", uiStart, uiGc);
         }
-        if (_wantEntities && now >= _nextEntityRead)
+        // A subscriber to the entity events counts as a request, also after ResetRequests.
+        if ((_wantEntities || EntityAdded is not null || EntityRemoved is not null) && now >= _nextEntityRead)
         {
+            var entityStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            var entityGc = GC.GetTotalPauseDuration();
             _nextEntityRead = now + EntityReadIntervalMs;
             try
             {
@@ -456,10 +544,13 @@ public sealed class GameController
                     DispatchEntityEvents();
             }
             catch (Exception ex) { _log($"[controller] entity read failed: {ex.Message}"); }
+            Measure(_entityTime, "Entities", entityStart, entityGc);
         }
         if (now < _nextSlowRead) return;
         _nextSlowRead = now + SlowReadIntervalMs;
 
+        var slowStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        var slowGc = GC.GetTotalPauseDuration();
         try
         {
             if (_wantArea) _area = Reader.ReadAreaSummary();
@@ -477,6 +568,7 @@ public sealed class GameController
         {
             _log($"[controller] read failed: {ex.Message}");
         }
+        Measure(_slowTime, "Slow reads", slowStart, slowGc);
     }
 
     // Reads nothing unless a plugin has subscribed.
@@ -509,23 +601,13 @@ public sealed class GameController
 
     private void DispatchEntityEvents()
     {
-        var currentList = EntityList;
-        var currentMap = new Dictionary<nint, Entity>(currentList.Count);
-        var currentAddrs = new HashSet<nint>(currentList.Count);
-        foreach (var e in currentList)
-        {
-            currentMap[e.Address] = e;
-            currentAddrs.Add(e.Address);
-            if (!_lastEntityAddrs.Contains(e.Address))
-                SafeRaise(EntityAdded, e, nameof(EntityAdded));
-        }
-        foreach (var prevAddr in _lastEntityAddrs)
-        {
-            if (!currentAddrs.Contains(prevAddr) && _lastEntityMap.TryGetValue(prevAddr, out var removed))
-                SafeRaise(EntityRemoved, removed, nameof(EntityRemoved));
-        }
-        _lastEntityAddrs = currentAddrs;
-        _lastEntityMap = currentMap;
+        var current = new HashSet<Entity>(EntityList);
+        // Compared by Entity object, not address: the game reuses addresses, and the cache keeps one object per entity.
+        foreach (var e in _lastEntities)
+            if (!current.Contains(e)) SafeRaise(EntityRemoved, e, nameof(EntityRemoved));
+        foreach (var e in current)
+            if (!_lastEntities.Contains(e)) SafeRaise(EntityAdded, e, nameof(EntityAdded));
+        _lastEntities = current;
     }
 
     private void SafeRaise(Action? handler, string eventName)

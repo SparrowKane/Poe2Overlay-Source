@@ -86,6 +86,8 @@ public sealed class OverlayDiagnosticsContext
     public Func<string>? StatusText { get; init; }
     public Action? ReloadOffsets { get; init; }
     public Action? ReloadPlugins { get; init; }
+    public Func<string>? CoreTimings { get; init; }
+    public Action? ResetCoreTimings { get; init; }
 }
 
 /// <summary>Draws one ImGui window with a section per plugin that implements <see cref="ISettingsPlugin"/>.</summary>
@@ -286,6 +288,8 @@ public sealed class OverlayMenu
             if (!string.IsNullOrWhiteSpace(status))
                 ImGui.TextDisabled(status);
         }
+        if (_diagnostics?.CoreTimings is { } timingsFn)
+            ImGui.TextUnformatted(timingsFn());
         if (_diagnostics?.ReloadOffsets is { } reloadFn)
         {
             if (ImGui.SmallButton("Reload offsets"))
@@ -305,7 +309,10 @@ public sealed class OverlayMenu
             ImGui.SameLine();
         }
         if (ImGui.SmallButton("Reset timings"))
+        {
             loader.ResetTimings();
+            _diagnostics?.ResetCoreTimings?.Invoke();
+        }
         ImGui.SameLine();
         var autoReload = _core.AutoReloadPlugins.Value;
         if (ImGui.Checkbox("Auto-reload", ref autoReload))

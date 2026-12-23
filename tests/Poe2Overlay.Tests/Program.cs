@@ -553,6 +553,10 @@ Console.WriteLine("=== Plugin gate ===");
     newGate.MarkVerified();
     Check("Verification is remembered", new Poe2Overlay.Core.Updates.PluginGate(true, gatePath, first).IsOpen);
     Check("Changed offsets lock again", !new Poe2Overlay.Core.Updates.PluginGate(true, gatePath, Print("b")).IsOpen);
+    newGate.Use(Print("b"));
+    Check("Reloaded offsets lock the running gate", !newGate.IsOpen);
+    newGate.Use(first);
+    Check("Restored offsets open it again", newGate.IsOpen);
     Check("Disabled gate is open", new Poe2Overlay.Core.Updates.PluginGate(false, gatePath, Print("b")).IsOpen);
     Directory.Delete(Path.GetDirectoryName(gatePath)!, true);
 }

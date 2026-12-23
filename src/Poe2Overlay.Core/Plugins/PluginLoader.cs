@@ -52,6 +52,9 @@ public sealed class PluginLoader
 
     public IReadOnlyList<IPlugin> Plugins => _plugins;
 
+    /// <summary>Called after each Tick and Render with the plugin name, phase, time and garbage collection pause within it.</summary>
+    public Action<string, string, double, double>? Timed { get; set; }
+
     /// <summary>Returns true if the plugin was automatically disabled due to repeated faults.</summary>
     public bool IsDisabled(IPlugin plugin) => _disabled.ContainsKey(plugin);
 
@@ -130,7 +133,7 @@ public sealed class PluginLoader
     /// Atomically shuts down currently loaded plugins, unloads collectible contexts, and reloads all plugins from
     /// <paramref name="directory"/> using in-memory collectible contexts.
     /// </summary>
-    public void ReloadCollectible(string directory, PluginContext context, Action? beforeUnload = null)
+    public void ReloadCollectible(string directory, PluginContext context, Action? beforeUnload = null, Action? afterUnload = null)
     {
         lock (_lifecycleGate)
         {
@@ -143,6 +146,8 @@ public sealed class PluginLoader
             {
                 ShutdownAllUnlocked();
                 lock (_reportedFaults) _reportedFaults.Clear();
+                try { afterUnload?.Invoke(); }
+                catch (Exception ex) { context.Log($"[plugin] post-unload hook failed: {ex.Message}"); }
                 LoadInternalUnlocked(directory, context, collectible: true);
             }
             finally { _runGate.ExitWriteLock(); }
@@ -259,6 +264,7 @@ public sealed class PluginLoader
             {
                 if (_disabled.ContainsKey(p)) continue;
                 var stats = _stats.GetOrAdd(p, static _ => new PluginRuntimeStats());
+                var gcStart = GC.GetTotalPauseDuration();
                 var start = Stopwatch.GetTimestamp();
                 try
                 {
@@ -272,6 +278,7 @@ public sealed class PluginLoader
                     Interlocked.Increment(ref stats.TickCount);
                     Volatile.Write(ref stats.LastTickMs, elapsed);
                     UpdateMax(ref stats.MaxTickMs, elapsed);
+                    Timed?.Invoke(p.Name, "Tick", elapsed, (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds);
                 }
             }
         }
@@ -287,6 +294,7 @@ public sealed class PluginLoader
             {
                 if (_disabled.ContainsKey(p)) continue;
                 var stats = _stats.GetOrAdd(p, static _ => new PluginRuntimeStats());
+                var gcStart = GC.GetTotalPauseDuration();
                 var start = Stopwatch.GetTimestamp();
                 try
                 {
@@ -300,6 +308,7 @@ public sealed class PluginLoader
                     Interlocked.Increment(ref stats.RenderCount);
                     Volatile.Write(ref stats.LastRenderMs, elapsed);
                     UpdateMax(ref stats.MaxRenderMs, elapsed);
+                    Timed?.Invoke(p.Name, "Render", elapsed, (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds);
                 }
             }
         }

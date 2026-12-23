@@ -110,17 +110,22 @@ public sealed class GameProcess : IDisposable
     }
 
     /// <summary>
-    /// Size of the game window in pixels, measured the same way the Host sizes the overlay (window rectangle), so
-    /// UI and world-to-screen results line up with what is drawn. Null while there is no window.
+    /// Screen position and size of a window's client area: the game picture without title bar or borders, which is
+    /// what the overlay covers. Null when it cannot be read or is empty (for example while minimised).
     /// </summary>
-    public (int Width, int Height)? GetWindowSize()
+    public static (int X, int Y, int Width, int Height)? GetClientArea(IntPtr window)
     {
-        var handle = GetWindowHandle();
-        if (handle == IntPtr.Zero || !NativeMethods.GetWindowRect(handle, out var r)) return null;
+        if (window == IntPtr.Zero || !NativeMethods.GetClientRect(window, out var r)) return null;
+        var origin = new NativeMethods.POINT();
+        if (!NativeMethods.ClientToScreen(window, ref origin)) return null;
         var w = r.Right - r.Left;
         var h = r.Bottom - r.Top;
-        return w > 0 && h > 0 ? (w, h) : null;
+        return w > 0 && h > 0 ? (origin.X, origin.Y, w, h) : null;
     }
+
+    /// <summary>Size of the game picture in pixels, matching the overlay's size, so UI and world-to-screen results line up.</summary>
+    public (int Width, int Height)? GetWindowSize() =>
+        GetClientArea(GetWindowHandle()) is { } area ? (area.Width, area.Height) : null;
 
     public bool IsAlive => !Process.HasExited;
 

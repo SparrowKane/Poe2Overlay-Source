@@ -29,7 +29,13 @@ internal static class NativeMethods
     }
 
     [DllImport("user32.dll")]
-    public static extern bool GetWindowRect(IntPtr window, out RECT rect);
+    public static extern bool GetClientRect(IntPtr window, out RECT rect);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT { public int X, Y; }
+
+    [DllImport("user32.dll")]
+    public static extern bool ClientToScreen(IntPtr window, ref POINT point);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);

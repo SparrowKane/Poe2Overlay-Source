@@ -1,5 +1,7 @@
 # Poe2Overlay
 
+AI assistants and other helpers: read `AGENTS.md` before doing any work.
+
 From-scratch overlay framework for Path of Exile 2.
 
 Design rules: The overlay is click-through. The framework has read and write access to the game's memory.
@@ -154,7 +156,21 @@ At startup the Host compares the downloaded RePoE files and `data/schema/_Core.g
 
 ## Plugin gate
 
-Plugins are not loaded until `verify` has passed with no failures for the current game build, `offsets.json` and `GameOffsets.dll`. The Host runs `verify` once your character can be read; after a fix, type `verify` again. A pass is stored in `data/verified-build.txt` and loads the plugins. Skipped checks do not count as failures. Source and GameHelper update notices do not lock anything. To skip the gate once, start with `--no-plugin-gate`; to remove it, set `RequireVerifiedBuild` to false in `Program.cs`.
+Plugins are not loaded until `verify` has passed with no failures for the current game build, `offsets.json` and `GameOffsets.dll`. The Host runs `verify` once your character can be read; after a fix, type `verify` again. A pass is stored in `data/verified-build.txt` and loads the plugins. Reloading changed offsets while the Host runs unloads the plugins until `verify` passes again. Only the most recent pass is remembered; reloading that exact version loads them again. Skipped checks do not count as failures. Source and GameHelper update notices do not lock anything. To skip the gate once, start with `--no-plugin-gate`; to remove it, set `RequireVerifiedBuild` to false in `Program.cs`.
+
+## Core timings and unused reads
+
+The Diagnostics tab and the `plugins` console command show the last and peak time of the framework's own reads on the
+tick thread: camera and UI, entities (with the count) and the slower reads. Reads made while drawing are not included.
+"Reset timings" clears the peaks. Reloading or unloading plugins also forgets which data was asked for, so it is only
+read again once something requests it.
+
+## Performance log (temporary)
+
+Slow work by the program or a plugin is written to `data/performance.log` with its likely cause: 50 ms or more on the
+tick thread, or 16 ms or more for a plugin's drawing. Each source gets at most one line per 10 seconds, with a count
+of the ones skipped. The cause is an estimate. Server lag is not measured, but a busy PC can slow any entry. Set
+`LogSpikes` to false in the Host's `Program.cs` to turn it off.
 
 ## Debug console
     verify                pass/fail check of the main reads; each run is appended to docs/verify-history.txt

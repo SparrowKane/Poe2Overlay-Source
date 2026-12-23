@@ -11,19 +11,25 @@ public sealed class PluginGate
 {
     private readonly bool _enabled;
     private readonly string _path;
-    private readonly string _fingerprint;
+    private string _fingerprint = "";
     private volatile bool _verified;
 
     public PluginGate(bool enabled, string path, string fingerprint)
     {
         _enabled = enabled;
         _path = path;
-        _fingerprint = fingerprint;
-        try { _verified = File.Exists(path) && File.ReadAllText(path).Trim() == fingerprint; }
-        catch (IOException) { _verified = false; }
+        Use(fingerprint);
     }
 
     public bool IsOpen => !_enabled || _verified;
+
+    /// <summary>Checks a new fingerprint, for example after the offsets were reloaded. The gate closes if it has not passed.</summary>
+    public void Use(string fingerprint)
+    {
+        _fingerprint = fingerprint;
+        try { _verified = File.Exists(_path) && File.ReadAllText(_path).Trim() == fingerprint; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _verified = false; }
+    }
 
     /// <summary>Records a passed verification. The gate opens even if the file cannot be written.</summary>
     public void MarkVerified()

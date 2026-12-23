@@ -1,5 +1,6 @@
 using System.Globalization;
 using Poe2Overlay.Core.Api;
+using Poe2Overlay.Core.Diagnostics;
 using Poe2Overlay.Core.Entities;
 using Poe2Overlay.Core.Game;
 using Poe2Overlay.Core.Memory;
@@ -79,10 +80,27 @@ var ctx = new PluginContext
 
 var pluginsDir = Path.Combine(baseDir, "plugins");
 var loader = new PluginLoader();
+// Temporary slow-work log in data/performance.log. Set to false to turn it off.
+const bool LogSpikes = true;
+var spikes = LogSpikes ? new SpikeLog(Path.Combine(dataDirectory, "performance.log")) : null;
+if (spikes is not null)
+{
+    controller.AreaChanged += _ => spikes.NoteAreaChange();
+    controller.Timed = (name, ms, gc) => spikes.Report($"core: {name}", ms, SpikeLog.TickLimitMs, gc, name switch
+    {
+        "Entities" => $"reading the entity list ({controller.EntityCount} entities)",
+        "Slow reads" => "inventory, terrain or buff reads",
+        _ => "camera and UI reads",
+    });
+    loader.Timed = (plugin, phase, ms, gc) => spikes.Report($"plugin: {plugin} {phase}", ms,
+        phase == "Render" ? SpikeLog.DrawLimitMs : SpikeLog.TickLimitMs, gc,
+        phase == "Render" ? "the plugin's drawing code" : "the plugin's update code, including game reads it makes");
+}
 // Plugins stay unloaded until 'verify' passes on this build. Set to false to remove the gate.
 const bool RequireVerifiedBuild = true;
 var gate = new PluginGate(RequireVerifiedBuild && !args.Contains("--no-plugin-gate"),
     Path.Combine(dataDirectory, "verified-build.txt"), BuildFingerprint());
+spikes?.NotePluginsLoaded();
 if (gate.IsOpen) loader.LoadFromCollectible(pluginsDir, ctx);
 else LogLine("[gate] plugins are not loaded: this game build and these offsets have not passed 'verify' yet.");
 OverlayMenu menu = null!;
@@ -90,7 +108,8 @@ void ReloadPluginsCommand()
 {
     if (!gate.IsOpen) { LogLine("[gate] plugins stay unloaded until 'verify' passes."); return; }
     LogLine("[plugin] reloading plugins...");
-    loader.ReloadCollectible(pluginsDir, ctx, beforeUnload: () => menu?.SaveAll());
+    spikes?.NotePluginsLoaded();
+    loader.ReloadCollectible(pluginsDir, ctx, beforeUnload: () => menu?.SaveAll(), afterUnload: controller.ResetRequests);
     LogLine($"[plugin] reload complete ({loader.Plugins.Count} plugins loaded).");
 }
 var diagContext = new OverlayDiagnosticsContext
@@ -102,6 +121,8 @@ var diagContext = new OverlayDiagnosticsContext
         + (updates?.PendingCount > 0 ? "  |  Updates: type 'updates'" : ""),
     ReloadOffsets = ReloadOffsetsCommand,
     ReloadPlugins = ReloadPluginsCommand,
+    CoreTimings = () => controller.TimingSummary,
+    ResetCoreTimings = controller.ResetTimings,
 };
 menu = new OverlayMenu(() => loader.Plugins, dataDirectory, LogLine, loader, diagContext);
 CrashSave.Install(menu.SaveAll);
@@ -764,6 +785,7 @@ void PluginsCommand(string[] p)
         return;
     }
 
+    Console.WriteLine(controller.TimingSummary);
     Console.WriteLine($"Loaded plugins ({loader!.Plugins.Count}):");
     foreach (var pl in loader.Plugins)
     {
@@ -786,6 +808,21 @@ void ReloadOffsetsCommand()
         _ = new GameReader(memory, OffsetStore.Load(path), signatures, LogLine);
         offsets!.Reload(path);
         controller.ReloadOffsets();
+        // The new offsets need their own 'verify' pass.
+        var wasOpen = gate.IsOpen;
+        gate.Use(BuildFingerprint());
+        if (!gate.IsOpen)
+        {
+            menu.SaveAll();
+            loader.ShutdownAll();
+            controller.ResetRequests();
+            LogLine("[gate] offsets changed: plugins unloaded until 'verify' passes.");
+        }
+        else if (!wasOpen)
+        {
+            LogLine("[gate] these offsets have already passed 'verify': loading plugins.");
+            ReloadPluginsCommand();
+        }
     }
     catch (Exception ex)
     {
@@ -966,7 +1003,7 @@ void InspectCommand(string[] p)
     }
 }
 
-// Compares the running game's main module size with offsets.json. Only warns: nothing is blocked.
+// Compares the running game's main module size with offsets.json. Only warns: blocking plugins is PluginGate's job.
 void CheckGameBuild()
 {
     var running = (long)game!.ModuleSize;
@@ -986,7 +1023,7 @@ void CheckGameBuild()
     {
         gamePatched = true;
         LogLine($"[build] WARNING: the running game (size 0x{running:X}) does not match offsets.json ({offsets.GameVersion}, 0x{expected:X}). " +
-                "The game has probably been patched, so offsets and signatures may be outdated. Plugins will still run.");
+                "The game has probably been patched, so offsets and signatures may be outdated.");
     }
 }
 
@@ -1257,7 +1294,16 @@ var tickThread = new Thread(() =>
     {
         // A fault in one update must never end this loop: the autosave below runs on this thread, so a dead loop
         // would silently stop saving settings. Log each distinct fault once and carry on.
-        try { tracker.Update(); controller.Update(); loader.Tick(); }
+        try
+        {
+            var gcStart = GC.GetTotalPauseDuration();
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            tracker.Update();
+            spikes?.Report("core: Player", System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+                SpikeLog.TickLimitMs, (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds, "reading the player");
+            controller.Update();
+            loader.Tick();
+        }
         catch (Exception ex)
         {
             var fault = $"{ex.GetType().Name}: {ex.Message}";
@@ -1268,7 +1314,15 @@ var tickThread = new Thread(() =>
         if (sinceSave.ElapsedMilliseconds >= 1000)
         {
             sinceSave.Restart();
-            try { menu.SaveAll(); } catch (Exception ex) { Console.WriteLine($"[settings] autosave failed: {ex.Message}"); }
+            try
+            {
+                var gcStart = GC.GetTotalPauseDuration();
+                var start = System.Diagnostics.Stopwatch.GetTimestamp();
+                menu.SaveAll();
+                spikes?.Report("core: Autosave", System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+                    SpikeLog.TickLimitMs, (GC.GetTotalPauseDuration() - gcStart).TotalMilliseconds, "writing settings to disk");
+            }
+            catch (Exception ex) { Console.WriteLine($"[settings] autosave failed: {ex.Message}"); }
         }
         Thread.Sleep(50);
     }

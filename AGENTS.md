@@ -6,6 +6,45 @@ This folder is the project root. See `README.md` for how the project works.
 `docs/verify-history.txt`.** It holds the results of the console's `verify` command; the latest run with no failures
 is the known good state. After such a change, ask for a new `verify` run in game and compare.
 
+## How to deliver work
+
+Follow these in every session, with any AI assistant or helper.
+
+- Do not build or test, and do not say that you can't. The owner does all building and testing locally.
+- Send changed and new files as a zip that keeps their paths from the project root, so it can be
+  extracted over the local copy. Include only those files.
+- Do not push to GitHub. The owner updates the local copy and uploads it manually.
+- The GitHub copy can be behind the local one. Before editing, read `docs/handoff.md` and ask which of
+  its changes have been applied locally but not uploaded, so that newer work is not overwritten.
+- A zip cannot remove files. When a change deletes, renames or moves a file, list in the chat reply which
+  old files to delete.
+- Mention deleting files or rebuilding only when files actually need to be deleted or the program needs
+  to be rebuilt. Do not say that nothing needs deleting or rebuilding.
+- Do not give the command for running the tests unless the owner asks or the command changes.
+- With each delivery, say briefly what to run or check in game (for example `verify` after offset changes).
+- Do not remove or bypass the plugin gate unless the owner asks.
+- Update `README.md` whenever behavior changes.
+- Before changing anything, check that each change listed in `docs/handoff.md` is really present and
+  complete in the files you are working from. If something is missing or different, tell the owner before
+  editing, to avoid data loss or mismatched files. If you cannot see the local copy, ask for those files.
+- Update `docs/handoff.md` and include it in every zip. Keep it short: replace old entries instead of
+  building up a history.
+
+## Plugins that write memory
+
+Whenever a plugin or feature that writes memory (`Memory.Write` or `Memory.WriteBytes`) is added or changed,
+revisit the plugin gate before finishing:
+
+- `verify` does not test the fields being written. See whether it needs a check for each of them.
+- Make sure each write is refused when the current value looks wrong (`expect` on `Memory.Write`).
+  `Memory.WriteBytes` has no `expect`, so it needs its own check first.
+- Add checks only for risks of game crashes or other major problems, not visual-only faults.
+
+## Things to come back to
+
+Whenever the owner mentions returning to something later, add it to `docs/later.md` and include that file in
+the zip. Remove an entry only when it is done or the owner drops it.
+
 ## Ground rules
 
 - `Poe2Overlay` is the root folder.
