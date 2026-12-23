@@ -123,6 +123,16 @@ public sealed class GameProcess : IDisposable
         return w > 0 && h > 0 ? (origin.X, origin.Y, w, h) : null;
     }
 
+    /// <summary>Size of the monitor a window is on, or null when there is no window.</summary>
+    public static (int Width, int Height)? GetMonitorSize(IntPtr window)
+    {
+        if (window == IntPtr.Zero) return null;
+        const uint nearest = 2; // MONITOR_DEFAULTTONEAREST
+        var info = new NativeMethods.MONITORINFO { Size = System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.MONITORINFO>() };
+        if (!NativeMethods.GetMonitorInfo(NativeMethods.MonitorFromWindow(window, nearest), ref info)) return null;
+        return (info.Monitor.Right - info.Monitor.Left, info.Monitor.Bottom - info.Monitor.Top);
+    }
+
     /// <summary>Size of the game picture in pixels, matching the overlay's size, so UI and world-to-screen results line up.</summary>
     public (int Width, int Height)? GetWindowSize() =>
         GetClientArea(GetWindowHandle()) is { } area ? (area.Width, area.Height) : null;

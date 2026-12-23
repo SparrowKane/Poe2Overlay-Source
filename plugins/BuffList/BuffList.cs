@@ -498,6 +498,7 @@ public sealed class BuffListPlugin : BaseSettingsPlugin<BuffListSettings>
         var config = _config;
         float x = Settings.X.Value;
         float y = Settings.Y.Value;
+        using var hud = Graphics.Hud(new(Settings.X.Value, Settings.Y.Value));
 
         var title = snap.Hidden > 0
             ? $"Buffs ({snap.Visible.Count} shown, {snap.Hidden} hidden)"

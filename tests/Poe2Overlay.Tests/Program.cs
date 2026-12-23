@@ -542,6 +542,15 @@ Console.WriteLine("=== Update checks ===");
     Directory.Delete(updateDir, true);
 }
 
+Console.WriteLine("=== Panel scale ===");
+{
+    Poe2Overlay.Core.Api.HudScale.Reference = new System.Numerics.Vector2(1920, 1080);
+    Check("Reference size is unscaled", Poe2Overlay.Core.Api.HudScale.Ratio(new(1920, 1080)) == System.Numerics.Vector2.One);
+    Check("Half size halves", Poe2Overlay.Core.Api.HudScale.Ratio(new(960, 540)) == new System.Numerics.Vector2(0.5f, 0.5f));
+    Poe2Overlay.Core.Api.HudScale.Reference = default;
+    Check("Unknown reference is unscaled", Poe2Overlay.Core.Api.HudScale.Ratio(new(960, 540)) == System.Numerics.Vector2.One);
+}
+
 Console.WriteLine("=== Plugin gate ===");
 {
     var gatePath = Path.Combine(Path.GetTempPath(), "poe2overlay-gate-" + Guid.NewGuid().ToString("N"), "verified.txt");

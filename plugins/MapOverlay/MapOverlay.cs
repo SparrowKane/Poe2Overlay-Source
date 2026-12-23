@@ -59,10 +59,11 @@ public sealed class MapOverlayPlugin : BaseSettingsPlugin<MapOverlaySettings>
         var hasHeights = walls.Terrain.Heights is not null;
         var playerHeight = GameController.Player?.GroundPos?.Z ?? 0;
         var scale = map.CellScale(Settings.Scale.Value);
-        var center = map.Center + new Vector2(Settings.OffsetX.Value, Settings.OffsetY.Value);
         var screen = GameController.ScreenSize;
+        var size = HudScale.Ratio(screen).Y; // pixel settings are made for the reference window size
+        var center = map.Center + new Vector2(Settings.OffsetX.Value, Settings.OffsetY.Value) * size;
         var color = Settings.WallColor.Value;
-        var thickness = Settings.Thickness.Value;
+        var thickness = Settings.Thickness.Value * size;
         Vector2 ToScreen(Vector2 grid, float height) =>
             center + LargeMapView.Project(grid - player, scale, hasHeights ? height - playerHeight : 0);
         bool OnScreen(Vector2 p) => p.X >= 0 && p.Y >= 0 && p.X <= screen.X && p.Y <= screen.Y;
@@ -86,7 +87,9 @@ public sealed class MapOverlayPlugin : BaseSettingsPlugin<MapOverlaySettings>
                 Rarity.Unique => 0xFFFF8C28u,
                 _ => 0xFFFF4040u,
             };
-            if (OnScreen(p)) Graphics.DrawBox(p.X - 2, p.Y - 2, 5, 5, dot);
+            if (!OnScreen(p)) continue;
+            using var scaled = Graphics.At(p);
+            Graphics.DrawBox(p.X - 2, p.Y - 2, 5, 5, dot);
         }
     }
 }

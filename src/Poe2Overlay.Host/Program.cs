@@ -104,6 +104,13 @@ spikes?.NotePluginsLoaded();
 if (gate.IsOpen) loader.LoadFromCollectible(pluginsDir, ctx);
 else LogLine("[gate] plugins are not loaded: this game build and these offsets have not passed 'verify' yet.");
 OverlayMenu menu = null!;
+void RenderPlugins(IOverlayCanvas canvas)
+{
+    menu.ApplyPanelScale(GameProcess.GetMonitorSize(game!.GetWindowHandle()), canvas.ScreenSize);
+    // Also scales any ImGui windows and text that plugins create themselves.
+    using var scope = canvas.SupportsImGui ? ImGuiScale.Push(HudScale.Ratio(canvas.ScreenSize).Y) : null;
+    loader.Render(canvas);
+}
 void ReloadPluginsCommand()
 {
     if (!gate.IsOpen) { LogLine("[gate] plugins stay unloaded until 'verify' passes."); return; }
@@ -1345,7 +1352,7 @@ if (useGdi)
     var uiThread = new Thread(() =>
     {
         Application.EnableVisualStyles();
-        overlay = new OverlayWindow(game.GetWindowHandle, loader.Render, () => menu.KeepPluginsOnTop);
+        overlay = new OverlayWindow(game.GetWindowHandle, RenderPlugins, () => menu.KeepPluginsOnTop);
         Application.Run(overlay);
     });
     uiThread.SetApartmentState(ApartmentState.STA);
@@ -1356,7 +1363,7 @@ else
 {
     using var imguiOverlay = new ImGuiOverlay(
         game.GetWindowHandle,
-        loader.Render,
+        RenderPlugins,
         menu.Draw,
         () => menu.IsOpen,
         () => menu.OverlayFps,

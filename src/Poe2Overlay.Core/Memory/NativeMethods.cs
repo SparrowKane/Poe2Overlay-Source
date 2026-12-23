@@ -32,6 +32,15 @@ internal static class NativeMethods
     public static extern bool GetClientRect(IntPtr window, out RECT rect);
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct MONITORINFO { public int Size; public RECT Monitor, Work; public uint Flags; }
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct POINT { public int X, Y; }
 
     [DllImport("user32.dll")]

@@ -74,6 +74,7 @@ public sealed class GrantedSkillsOverlayPlugin : BaseSettingsPlugin<GrantedSkill
 
         float x = Settings.X.Value;
         float y = Settings.Y.Value;
+        using var hud = Graphics.Hud(new(Settings.X.Value, Settings.Y.Value));
         Graphics.DrawText("Granted skills", x, y, TitleColor);
 
         var activeSet = Settings.ShowBothSets.Value ? 0 : _activeSet;

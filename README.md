@@ -158,6 +158,19 @@ At startup the Host compares the downloaded RePoE files and `data/schema/_Core.g
 
 Plugins are not loaded until `verify` has passed with no failures for the current game build, `offsets.json` and `GameOffsets.dll`. The Host runs `verify` once your character can be read; after a fix, type `verify` again. A pass is stored in `data/verified-build.txt` and loads the plugins. Reloading changed offsets while the Host runs unloads the plugins until `verify` passes again. Only the most recent pass is remembered; reloading that exact version loads them again. Skipped checks do not count as failures. Source and GameHelper update notices do not lock anything. To skip the gate once, start with `--no-plugin-gate`; to remove it, set `RequireVerifiedBuild` to false in `Program.cs`.
 
+## Window scaling
+
+Everything the overlay draws keeps the same share of the game window when it is resized or changes resolution. Settings
+in pixels are values at the reference size, which is taken from the game's monitor the first time and can be changed in
+the Settings tab (set to 0 to take it again). Panel positions follow the window's width and height; sizes follow its
+height. The **Scale panels** switch covers plugin drawings; the settings window has its own switch and shrinks to half
+size at most. Scaled text uses Consolas at the new size. With `--gdi`, text keeps its normal size.
+
+In a plugin, wrap a fixed panel in `using var hud = Graphics.Hud(origin);` and anything placed from game data in
+`using var scaled = Graphics.At(point);`. Call `MeasureText` inside that scope, or boxes come out the wrong size. ImGui text and spacing made during `Render` scale by themselves. Window sizes,
+positions and draw-list calls a plugin passes to ImGui directly do not: multiply them by
+`HudScale.Ratio(ImGui.GetIO().DisplaySize)`.
+
 ## Core timings and unused reads
 
 The Diagnostics tab and the `plugins` console command show the last and peak time of the framework's own reads on the

@@ -40,6 +40,18 @@ revisit the plugin gate before finishing:
   `Memory.WriteBytes` has no `expect`, so it needs its own check first.
 - Add checks only for risks of game crashes or other major problems, not visual-only faults.
 
+## Window scaling in plugins
+
+Every new or changed plugin drawing must scale with the game window (see "Window scaling" in `README.md`):
+
+- Wrap a fixed panel in `Graphics.Hud(origin)`, and anything placed from game data in `Graphics.At(point)`.
+- Start that scope before any `MeasureText` call whose result sizes or places what is drawn inside it. Measuring
+  outside and drawing inside scales the box twice and the text once.
+- Inside a scope, `Graphics.ScreenSize` is in the panel's units. Compare game positions with
+  `GameController.ScreenSize`.
+- Multiply by `HudScale.Ratio` any pixel value that no scope covers (line thickness, offsets), and anything passed to
+  ImGui directly as a size, position or draw-list call.
+
 ## Things to come back to
 
 Whenever the owner mentions returning to something later, add it to `docs/later.md` and include that file in

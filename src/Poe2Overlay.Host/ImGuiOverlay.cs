@@ -31,6 +31,8 @@ public sealed class ImGuiOverlay : Overlay, IOverlayCanvas
     private Point _lastPosition;
     private Size _lastSize;
     private string? _lastRenderFault;
+    private const int NormalFontSize = 13; // the library's built-in font
+    private int _fontSize = NormalFontSize;
 
     /// <param name="drawUi">Draws ImGui windows (the settings menu) after the plugins have drawn.</param>
     /// <param name="uiOpen">True while an ImGui window is open. Clicking it moves focus to this process, which must not hide the overlay.</param>
@@ -63,6 +65,7 @@ public sealed class ImGuiOverlay : Overlay, IOverlayCanvas
         var wanted = _fpsLimit();
         // Each non-zero set requests a finer Windows timer, so release the old request (0) before making a new one.
         if (wanted != FPSLimit) { FPSLimit = 0; FPSLimit = wanted; }
+        FitFont();
         var handle = _gameWindow();
         FollowGameWindow(handle);
 
@@ -86,6 +89,23 @@ public sealed class ImGuiOverlay : Overlay, IOverlayCanvas
             try { _drawUi?.Invoke(); }
             catch (Exception ex) { LogRenderFault("ui", ex); }
         }
+    }
+
+    /// <summary>
+    /// Loads the font at the size text is being drawn at, so scaled text stays sharp. The built-in font is a bitmap
+    /// that only looks right at its own size, so other sizes use Consolas; without it the built-in font is stretched.
+    /// </summary>
+    private void FitFont()
+    {
+        var wanted = Math.Clamp((int)MathF.Round(NormalFontSize * HudScale.TextScale), 8, 64);
+        if (wanted != _fontSize)
+        {
+            _fontSize = wanted;
+            var consolas = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "consola.ttf");
+            if (wanted == NormalFontSize || !ReplaceFont(consolas, wanted, FontGlyphRangeType.English)) ReplaceFont();
+        }
+        // Sizes in code stay in normal units whatever size the font was loaded at.
+        ImGui.GetIO().FontGlobalScale = NormalFontSize / ImGui.GetFont().FontSize;
     }
 
     private void LogRenderFault(string phase, Exception ex)
@@ -137,6 +157,9 @@ public sealed class ImGuiOverlay : Overlay, IOverlayCanvas
 
     public void Text(float x, float y, string text, uint colorArgb = 0xFFFFFFFF) =>
         _drawList.AddText(new Vector2(x, y), ToImGuiColor(colorArgb), text);
+
+    public void TextScaled(float x, float y, string text, uint colorArgb, float scale) =>
+        _drawList.AddText(ImGui.GetFont(), NormalFontSize * scale, new Vector2(x, y), ToImGuiColor(colorArgb), text);
 
     public void Rect(float x, float y, float w, float h, uint colorArgb, bool filled = false)
     {
