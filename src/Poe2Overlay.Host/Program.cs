@@ -148,6 +148,7 @@ void RunCommands()
                 case "stamp": StampCommand(parts); break;
                 case "base": Console.WriteLine($"Base 0x{game!.BaseAddress:X}, size 0x{game.ModuleSize:X}"); break;
                 case "state": StateCommand(); break;
+                case "verify": VerifyCommand(); break;
                 case "player": PlayerCommand(); break;
                 case "buffs": BuffsCommand(); break;
                 case "ebuffs": EntityBuffsCommand(parts); break;
@@ -176,7 +177,7 @@ void RunCommands()
 }
 
 void PrintHelp() => Console.WriteLine(
-    "Commands:  state | player | buffs | ebuffs [hexaddr] | stats [max] | skills | mods [hexaddr] | baseprobe <hexaddr> | plugins [reload|resetall|reset <name>] | reloadoffsets\n" +
+    "Commands:  verify | state | player | buffs | ebuffs [hexaddr] | stats [max] | skills | mods [hexaddr] | baseprobe <hexaddr> | plugins [reload|resetall|reset <name>] | reloadoffsets\n" +
     "           repoe [area|item|buff <id>] | serverdata | inventory [id] | inspect <worlditems|shrines|portals|actor|monoliths|doors> | uihover [sec]\n" +
     "           entities [max] | heapscan | unique [hexaddr] | read <hexaddr> <int|uint|long|float|ptr|str16|str8> | base | stamp [version]\n" +
     "           snap <component|all|0xaddr> [bytes] | diff [up]    (find which field changes in game, for example experience)");
@@ -373,7 +374,7 @@ void SkillsCommand(string[] parts)
         var fromRow = s.SkillLevel > 0
             ? $"cast={s.CastTimeMs}ms  gem={s.IsGem}  support={s.IsSupport}"
             : "cast=-  gem=-  support=-";
-        Console.WriteLine($"  lvl {(s.SkillLevel > 0 ? s.SkillLevel.ToString() : "-"),2}  {label,-48} id={s.SkillId}  uses={s.TotalUses}  cd={s.CooldownMs}ms  {fromRow}");
+        Console.WriteLine($"  lvl {(s.SkillLevel > 0 ? s.SkillLevel.ToString() : "-"),2}  {label,-48} id={s.SkillId}  info=0x{s.IdAndEquipmentInfo:X8}  uses={s.TotalUses}  cd={s.CooldownMs}ms  {fromRow}");
     }
 
     var cds = actor.Cooldowns;
@@ -516,9 +517,131 @@ void ModsCommand(string[] p)
         ?? target.GetComponent<Poe2Overlay.Core.Entities.Components.ObjectMagicProperties>()?.AllMods
         ?? Array.Empty<Poe2Overlay.Core.Entities.Components.ItemMod>();
 
+    foreach (var skill in controller!.GetGrantedSkills(target))
+        Console.WriteLine($"Grants skill: {skill}");
+
     Console.WriteLine($"Entity 0x{target.Address:X} ({target.Path}) — {mods.Count} mods:");
     foreach (var m in mods)
         Console.WriteLine($"  [{m.Category,-9}] {m.GenerationType,-10} lvl {m.Level,2}  {m.Id,-32} \"{m.Name}\"  values=[{string.Join(", ", m.Values)}]");
+}
+
+// Post-patch check: runs each main read once and reports which ones still give sensible values.
+void VerifyCommand()
+{
+    int failed = 0, skipped = 0;
+    var results = new List<string>();
+
+    void Report(string line)
+    {
+        Console.WriteLine(line);
+        results.Add(line);
+    }
+
+    // true = pass, false = fail, null = nothing to test it with.
+    void Check(string name, Func<(bool? Ok, string Detail)> test)
+    {
+        (bool? Ok, string Detail) r;
+        try { r = test(); }
+        catch (Exception ex) { r = (false, ex.Message); }
+        if (r.Ok == false) failed++;
+        else if (r.Ok is null) skipped++;
+        Report($"  {(r.Ok is null ? "SKIP" : r.Ok.Value ? "PASS" : "FAIL")}  {name,-16} {r.Detail}");
+    }
+
+    Poe2Overlay.Core.Entities.Entity? Load(nint address)
+    {
+        var view = address == 0 ? null : reader!.ReadEntity(address);
+        return view is null ? null : new Poe2Overlay.Core.Entities.Entity(new Poe2Overlay.Core.Entities.EntitySnapshot(
+            address, view.Id, view.Path, view.IsValid, System.Numerics.Vector3.Zero, view.Components), memory!);
+    }
+
+    Check("Player", () =>
+    {
+        var info = reader!.ReadLocalPlayerInfo();
+        return info is null
+            ? (false, reader.Status)
+            : (info.Level is >= 1 and <= 100 && info.LifeMax > 0, $"level {info.Level}, life {info.LifeCurrent}/{info.LifeMax}");
+    });
+
+    var data = ServerDataReader.Read(memory!, reader!);
+    var gear = data?.Inventories
+        .Where(inv => GrantedSkills.IsGearSlot((InventoryId)inv.InventoryId))
+        .SelectMany(inv => inv.Items)
+        .ToList();
+    Check("Inventories", () => data is null
+        ? (false, reader!.Status)
+        : (data.Inventories.Count > 0, $"{data.Inventories.Count} inventories, {gear!.Count} equipped items"));
+
+    Check("Item base types", () =>
+    {
+        if (gear is not { Count: > 0 }) return (null, "equip some items");
+        var good = gear.Count(i => Load(i.ItemEntityAddress) is { } item
+            && item.GetComponent<Poe2Overlay.Core.Entities.Components.Base>()?.BaseItemType?.Id == item.Path);
+        return (good == gear.Count, $"{good} of {gear.Count} match the item's path");
+    });
+
+    Check("RePoE data", () =>
+    {
+        if (gear is not { Count: > 0 }) return (null, "equip some items");
+        var found = gear.Count(i => RePoEData.TryGetBaseItem(i.Path, out _));
+        return (found > 0, $"{found} of {gear.Count} equipped bases found");
+    });
+
+    Check("Item mods", () =>
+    {
+        var count = gear?.Sum(i => Load(i.ItemEntityAddress)?.GetComponent<Poe2Overlay.Core.Entities.Components.Mods>()?.AllMods.Count ?? 0) ?? 0;
+        return count > 0 ? (true, $"{count} mods on equipped items") : (null, "none read; expected only if no equipped item has mods");
+    });
+
+    var player = Load(reader!.ReadLocalPlayer());
+
+    Check("Active skills", () =>
+    {
+        var skills = player?.GetComponent<Poe2Overlay.Core.Entities.Components.Actor>()?.ActiveSkills;
+        if (skills is null) return (false, "no Actor component");
+        var levelled = skills.Count(s => s.SkillLevel is > 0 and <= 50 && s.DisplayedName.Length > 0);
+        return (levelled > 0, $"{skills.Count} skills, {levelled} with a level and name");
+    });
+
+    Check("Weapon set", () => controller!.GetActiveWeaponSet() is { } weaponSet ? (true, $"set {weaponSet}") : (false, "not 0 or 1"));
+
+    Check("Granted skills", () =>
+    {
+        var granted = controller!.GetEquippedGrantedSkills();
+        if (granted.Count == 0) return (null, "equip an item that grants a skill");
+        var levelled = granted.Count(g => g.Skill.Levels.Count > 0);
+        return (levelled == granted.Count, $"{levelled} of {granted.Count} have a level");
+    });
+
+    Check("Stats", () =>
+    {
+        var count = player?.GetComponent<Poe2Overlay.Core.Entities.Components.Stats>()?.StatsChangedByItems.Count ?? 0;
+        return (count > 0, $"{count} stats from items");
+    });
+
+    Check("Buffs", () =>
+    {
+        var buffs = reader!.ReadPlayerBuffs();
+        if (buffs is null) return (false, reader.Status);
+        if (buffs.Count == 0) return (null, "no active effects");
+        var typed = buffs.Count(b => b.BuffType != 0);
+        return (typed == buffs.Count, $"{typed} of {buffs.Count} effects have a type");
+    });
+
+    Report(failed == 0 ? $"No failures ({skipped} skipped)." : $"{failed} failed, {skipped} skipped.");
+
+    // Append, never overwrite, so earlier good runs stay as the baseline. docs/ is part of the project, unlike data/.
+    var root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDirectory))) ?? baseDir;
+    var historyPath = Path.Combine(root, "docs", "verify-history.txt");
+    try
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(historyPath)!);
+        var header = string.Create(CultureInfo.InvariantCulture,
+            $"== {DateTime.Now:yyyy-MM-dd HH:mm}  offsets {offsets.GameVersion}  module size 0x{game!.ModuleSize:X} ==");
+        File.AppendAllLines(historyPath, results.Prepend(header).Append(""));
+        Console.WriteLine($"Saved to {historyPath}");
+    }
+    catch (Exception ex) { Console.WriteLine($"Could not save the results: {ex.Message}"); }
 }
 
 // Looks for the BaseItemTypes row near an item's Base component. That table's Id is the item's full metadata path,

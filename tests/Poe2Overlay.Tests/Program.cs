@@ -173,7 +173,12 @@ try
             "inventory_height": 1,
             "drop_level": 12,
             "tags": ["currency"]
-          }
+          },
+          "Metadata/Items/Weapons/TwoHandWeapons/Staves/FourStaff5": {
+            "name": "Pyrophyte Staff",
+            "skills_granted": ["Metadata/Items/Gem/SkillGemSolarOrb"]
+          },
+          "Metadata/Items/Gem/SkillGemSolarOrb": { "name": "Solar Orb" }
         }
         """);
     File.WriteAllText(Path.Combine(tempDir, "buffs.json"), """
@@ -198,6 +203,37 @@ try
         RePoEData.TryGetWorldArea("G1_1", out var area) && area.Name == "The Riverbank" && area.Act == 1);
     Check("RePoEData.TryGetBaseItem(\"Chaos Orb\")",
         RePoEData.TryGetBaseItem("Metadata/Items/Currency/CurrencyRerollRare", out var item) && item.Name == "Chaos Orb");
+    Check("RePoEData.GrantedSkillNames resolves inherent skills",
+        RePoEData.TryGetBaseItem("Metadata/Items/Weapons/TwoHandWeapons/Staves/FourStaff5", out var staff)
+        && RePoEData.GrantedSkillNames(staff) is ["Solar Orb"]);
+    Check("GrantedSkills matches unique mod ids to skill names",
+        GrantedSkills.KeyFromModId("UniqueGrantsCandlemakersIncinerate1") == GrantedSkills.Key("Candlemaker's Incinerate")
+        && GrantedSkills.KeyFromModId("UniqueGrantsRadianceSkill1") == GrantedSkills.Key("Radiance")
+        && GrantedSkills.KeyFromModId("UniqueFireResist2") is null);
+    Check("GrantedSkills matches minion skill names and reads the weapon set",
+        GrantedSkills.Matches(GrantedSkills.Key("Skeletal Warrior"), "Skeletal Warrior Minion")
+        && !GrantedSkills.Matches(GrantedSkills.Key("Solar Orb"), "Contagion")
+        && GrantedSkills.WeaponSet(0x82C00040) == 1 && GrantedSkills.WeaponSet(0x82C00041) == 2);
+    ActiveSkillLevel[] active =
+    [
+        new("Candlemaker's Incinerate", 8, 1), new("Candlemaker's Incinerate", 9, 2),
+        new("Skeletal Warrior Minion", 5, 2),
+    ];
+    string[] gloveMods = ["UniqueFireResist2", "UniqueGrantsCandlemakersIncinerate1"];
+    Check("GrantedSkills.Resolve shows both weapon sets for armour",
+        GrantedSkills.Resolve([], gloveMods, active, InventoryId.Gloves) is [var glove]
+        && glove.ToString() == "Level 8 (set 1), 9 (set 2) Candlemaker's Incinerate");
+    Check("GrantedSkills.Resolve uses a weapon's own set",
+        GrantedSkills.Resolve(["Skeletal Warrior"], [], active, InventoryId.OffhandSwap) is [var sceptre]
+        && sceptre.ToString() == "Level 5 Skeletal Warrior");
+    Check("GrantedSkills.Resolve gives no level for an unequipped item",
+        GrantedSkills.Resolve(["Solar Orb"], gloveMods, active, null) is [var loose] && loose.ToString() == "Solar Orb");
+    Check("BuffKind covers hex, herald and charm, and a hex counts as a debuff",
+        new BuffInfo("curse_vulnerability", 0, 0, 1, false, 5) is { Kind: BuffKind.Hex, IsDebuff: true }
+        && new BuffInfo("herald_of_blood", 0, 0, 1, false, 13) is { Kind: BuffKind.Herald, IsDebuff: false }
+        && new BuffInfo("utility_charm_fire_resistance", 0, 0, 1, false, 17).Kind == BuffKind.Charm);
+    Check("BuffKind covers marks, and a mark counts as a debuff",
+        new BuffInfo("freezing_mark", 0, 0, 1, false, 14) is { Kind: BuffKind.Mark, IsDebuff: true });
     Check("RePoEData.TryGetBuff(\"tailwind\")",
         RePoEData.TryGetBuff("tailwind", out var buff) && buff.Name == "Tailwind" && buff.Removable);
     Check("RePoEData.TryFindBaseItemByName hits case-insensitively",

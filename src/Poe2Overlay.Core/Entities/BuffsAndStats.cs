@@ -18,7 +18,7 @@ public sealed record StatusEffect(
     /// <summary>Classified effect kind from the live-verified <c>BuffType</c> byte (see <see cref="BuffKind"/>).</summary>
     public BuffKind Kind => Enum.IsDefined(typeof(BuffKind), BuffType) ? (BuffKind)BuffType : BuffKind.Unknown;
     public bool IsBuff => Kind == BuffKind.Buff;
-    public bool IsDebuff => Kind == BuffKind.Debuff;
+    public bool IsDebuff => Kind is BuffKind.Debuff or BuffKind.Hex or BuffKind.Mark;
     public bool IsFlask => Kind == BuffKind.Flask;
     public bool IsInternal => Kind == BuffKind.Internal;
     /// <summary>No countdown: the game stores permanent effects with a zero, NaN, infinite or enormous duration (same rule as BuffList).</summary>

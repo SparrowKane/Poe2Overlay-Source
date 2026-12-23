@@ -1,0 +1,17 @@
+# Results of the console's `verify` command, oldest first. Each run is appended; do not overwrite earlier ones.
+# The latest run with no failures is the baseline. After a game patch, compare a new run with it.
+# Counts (items, mods, skills, stats, effects) change with gear and activity; look at PASS, FAIL and SKIP first.
+
+== First baseline (copied from console output, 2026-12; offsets build-20261217-230806) ==
+  PASS  Player           level 33, life 583/583
+  PASS  Inventories      117 inventories, 11 equipped items
+  PASS  Item base types  11 of 11 match the item's path
+  PASS  RePoE data       11 of 11 equipped bases found
+  PASS  Item mods        56 mods on equipped items
+  PASS  Active skills    50 skills, 28 with a level and name
+  PASS  Weapon set       set 1
+  PASS  Granted skills   6 of 6 have a level
+  PASS  Stats            96 stats from items
+  PASS  Buffs            5 of 5 effects have a type
+No failures (0 skipped).
+

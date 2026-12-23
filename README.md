@@ -20,6 +20,13 @@ overrides remain in `config/offsets.json`, so existing code keeps working while 
 The `EntityOverlay` plugin is the demo for all of this: entity labels, hovered entity, and UI debug frames to check the camera and
 UI maths against what you see in game.
 
+## Granted skills
+`GameController.GetGrantedSkills(itemEntity)` lists the skills an item grants, from its base item (RePoE) or its unique
+mod. Each `GrantedSkill` has a `Name`, `Source` and `Levels` per weapon set; levels come from the character's active skills,
+so they are only known while the item is equipped, and unique mod skills are only named then. Call it from `Tick` and keep
+the result. The console's `mods` command shows the same list. `GetEquippedGrantedSkills()` returns it for every gear slot
+at once, which `plugins/GrantedSkillsOverlay` draws as a panel.
+
 ## Entities and components (ExileCore-style)
 `GameController.EntityList` gives `Entity` objects (path, id, `Pos`, `Kind`, `Rarity`, `IsAlive`, `DistanceTo`) and
 `GameController.Player` is the local player as an `Entity`. Components are typed wrappers found with `GetComponent<T>()`
@@ -98,7 +105,8 @@ The Host loads whichever files exist at startup via `RePoEData` (no network call
 - `GameController` exposes safe tick-thread events: `AreaChanged`, `EntityAdded`, `EntityRemoved`, `PlayerLevelUp`, and `PlayerDied`.
 - `PluginLoader` supports optional `IPluginMetadata` (`PluginApiKind`, `PluginCapabilities`), automatic disable after 10 consecutive faults (`IsDisabled`, `ResetFaults`, `ResetAllFaults`), runtime diagnostics (`GetDiagnostics` with `LastTickMs`/`MaxTickMs`/`LastRenderMs`/`MaxRenderMs`/`TotalFaults`/`LastError`, plus `ResetTimings`), and collectible in-memory hot-reload (`LoadFromCollectible`, `ReloadCollectible`) with shared-batch sibling assembly resolution for compat plugins.
 - `OverlayMenu` includes a sidebar plugin filter (when 4+ plugins are loaded) and a **Diagnostics** tab with live FPS, offset/game status, **Reload offsets**, **Reload plugins**, **Auto-reload** (debounced `plugins/` DLL watcher), **Reset timings**, per-plugin fault/timing table with **Reset** / **Reset all faults**, and a filterable **Recent Logs** viewer with **Copy logs** and **Clear logs**.
-- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts.
+- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
+- Effect types (`BuffKind`): 1 buff, 2 debuff, 4 flask, 5 hex, 13 herald, 14 mark, 17 charm, 18 no RePoE category. `IsDebuff` covers debuffs, hexes and marks. `BuffList` announces a type that is not listed, and its **Hide internal effects** setting hides effects marked invisible (flasks excepted).
 - Stateful / interactive plugin services (`PluginServices.cs`) are wired into `PluginContext` per plugin by `PluginLoader.CreatePluginContext`:
   - `Storage` (`PluginStorage`) — sandboxed local storage under `data/plugin-storage/<plugin>/` with atomic writes, JSON helpers, and path-traversal guards.
   - `Notifier` (`PluginNotifier`) — rate-limited audio/console alerts (`TryBeep`, `TrySystemAlert`, `Log`).
@@ -121,7 +129,7 @@ accepts the current value. The `WriteResult` says which check failed. No check c
 Changes are to the client's copy only, so values the server owns are not changed on the server.
 
 ## Offline Tests
-Run the zero-dependency verification suite (`tests/Poe2Overlay.Tests`) to check all 89 `Marshal.OffsetOf` struct assertions, `RePoEData` loading and O(1) name lookups, `OffsetStore` / `SettingsStore` round-trips (including `.bak` recovery and `.corrupt` fallback), `LogBuffer`, `PluginStorage` concurrency, `PluginLoader` fault isolation/diagnostics/capabilities, and collectible sibling assembly resolution (139 checks total):
+Run the zero-dependency verification suite (`tests/Poe2Overlay.Tests`) to check the `Marshal.OffsetOf` struct assertions, `RePoEData` loading and O(1) name lookups, `OffsetStore` / `SettingsStore` round-trips (including `.bak` recovery and `.corrupt` fallback), `LogBuffer`, `PluginStorage` concurrency, `PluginLoader` fault isolation/diagnostics/capabilities, and collectible sibling assembly resolution:
     dotnet run --project tests/Poe2Overlay.Tests -c Release
 
 ## Plugin data folder
@@ -131,12 +139,15 @@ pass `--data <path>` or set the `POE2OVERLAY_DATA` environment variable. If no p
 build folder), it falls back to a `data` folder next to the executable.
 
 ## Debug console
+    verify                pass/fail check of the main reads; each run is appended to docs/verify-history.txt
     state                 game state, area, entity counts, area-change counter
     player                local player entity, its components, and vitals
+    buffs                 local player buffs and debuffs, with type and source
     ebuffs [hexaddr]      buffs of the hovered entity (or one by address)
     stats [max]           player stat key/value pairs
     skills [raw|dump <name>] local player Actor.ActiveSkills and cooldown buckets (raw: record ids; dump: one skill's bytes)
-    mods [hexaddr]        BaseItemType and decoded mods on hovered entity (or by address)
+    mods [hexaddr]        BaseItemType, granted skills and decoded mods on hovered entity (or by address)
+    baseprobe <hexaddr>   locate an item's BaseItemTypes row (used to check the offset after a patch)
     plugins [reload|resetall|reset <name>] list loaded plugins, metadata, timings, and fault/disabled state (reload, reset all, or re-enable one)
     reloadoffsets         reload config/offsets.json at runtime without restarting
     serverdata            local player ServerData, inventories, and items (with RePoE, stack, charges)

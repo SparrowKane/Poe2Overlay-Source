@@ -27,6 +27,8 @@ public enum BuffSource { Unknown, Self, Other, Mixed }
 /// 1 = Buff (all matched RePoE category "Buff", e.g. forged_in_flame, minion_resummon_timer),
 /// 2 = Debuff (all matched RePoE category "Debuff", e.g. ignited, bleeding, poison, mud_slow, caustic_cloud),
 /// 4 = Flask (all matched RePoE category "Flask", e.g. flask_effect_life, flask_effect_mana),
+/// 5 = Hex, 13 = Herald, 17 = Charm (curse_vulnerability, curse_enfeeble; herald_of_blood, _ice, _thunder; utility_charm_fire_resistance),
+/// 14 = Mark (freezing_mark),
 /// 18 = Internal (all matched RePoE category None / uncategorized, e.g. sprint/stun tracking, grace_period, track_movement).
 /// </summary>
 public enum BuffKind : byte
@@ -35,6 +37,10 @@ public enum BuffKind : byte
     Buff = 1,
     Debuff = 2,
     Flask = 4,
+    Hex = 5,
+    Herald = 13,
+    Mark = 14,
+    Charm = 17,
     Internal = 18,
 }
 
@@ -54,7 +60,7 @@ public sealed record BuffInfo(
 {
     public BuffKind Kind => Enum.IsDefined(typeof(BuffKind), BuffType) ? (BuffKind)BuffType : BuffKind.Unknown;
     public bool IsBuff => Kind == BuffKind.Buff;
-    public bool IsDebuff => Kind == BuffKind.Debuff;
+    public bool IsDebuff => Kind is BuffKind.Debuff or BuffKind.Hex or BuffKind.Mark;
     public bool IsInternal => Kind == BuffKind.Internal;
 }
 

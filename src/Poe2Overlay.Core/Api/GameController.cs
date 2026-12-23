@@ -105,6 +105,85 @@ public sealed class GameController
     public ServerDataSnapshot? ServerData { get { _wantServerData = true; return _serverData; } }
     public IReadOnlyList<BuffInfo> Buffs { get { _wantBuffs = true; return _buffs; } }
 
+    /// <summary>
+    /// The skills an item grants, with their levels while it is equipped. <paramref name="item"/> is the item entity
+    /// itself (for a ground drop, the one inside the WorldItem). This reads the inventories and the character's skills
+    /// on every call: use it from Tick and keep the result, not every frame.
+    /// </summary>
+    public IReadOnlyList<GrantedSkill> GetGrantedSkills(Entity item)
+    {
+        var inventory = ServerDataReader.Read(Memory, Reader)?.Inventories.FirstOrDefault(inv =>
+            GrantedSkills.IsGearSlot((InventoryId)inv.InventoryId)
+            && inv.Items.Any(i => i.ItemEntityAddress == item.Address));
+
+        return Resolve(item,
+            inventory is null ? Array.Empty<ActiveSkillLevel>() : ReadActiveSkillLevels(),
+            (InventoryId?)inventory?.InventoryId);
+    }
+
+    /// <summary>
+    /// The granted skills of everything in the gear slots, in slot order. Reads the inventories and the character's
+    /// skills once: use it from Tick and keep the result.
+    /// </summary>
+    public IReadOnlyList<EquippedGrantedSkill> GetEquippedGrantedSkills()
+    {
+        var data = ServerDataReader.Read(Memory, Reader);
+        if (data is null) return Array.Empty<EquippedGrantedSkill>();
+
+        var activeSkills = ReadActiveSkillLevels();
+        var result = new List<EquippedGrantedSkill>();
+        foreach (var inventory in data.Inventories.OrderBy(inv => inv.InventoryId))
+        {
+            var slot = (InventoryId)inventory.InventoryId;
+            if (!GrantedSkills.IsGearSlot(slot)) continue;
+
+            foreach (var info in inventory.Items)
+            {
+                if (ReadEntityAt(info.ItemEntityAddress) is not { } item) continue;
+                foreach (var skill in Resolve(item, activeSkills, slot))
+                    result.Add(new EquippedGrantedSkill(slot, skill));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>The weapon set the character has active (1 or 2), or null when it cannot be read.</summary>
+    public int? GetActiveWeaponSet()
+    {
+        var stats = ReadEntityAt(Reader.ReadLocalPlayer())?.GetComponent<Poe2Overlay.Core.Entities.Components.Stats>();
+        return stats?.CurrentWeaponIndex switch { 0 => 1, 1 => 2, _ => null };
+    }
+
+    private static IReadOnlyList<GrantedSkill> Resolve(Entity item, IReadOnlyList<ActiveSkillLevel> activeSkills, InventoryId? slot)
+    {
+        var baseItem = item.GetComponent<Poe2Overlay.Core.Entities.Components.Base>()?.RePoEItem;
+        var mods = item.GetComponent<Poe2Overlay.Core.Entities.Components.Mods>()?.AllMods
+            ?? item.GetComponent<Poe2Overlay.Core.Entities.Components.ObjectMagicProperties>()?.AllMods
+            ?? Array.Empty<Poe2Overlay.Core.Entities.Components.ItemMod>();
+
+        return GrantedSkills.Resolve(
+            baseItem is null ? Array.Empty<string>() : RePoEData.GrantedSkillNames(baseItem),
+            mods.Select(m => m.Id), activeSkills, slot);
+    }
+
+    private Entity? ReadEntityAt(nint address)
+    {
+        var view = address == 0 ? null : Reader.ReadEntity(address);
+        if (view is null) return null;
+        return new Entity(new EntitySnapshot(address, view.Id, view.Path, view.IsValid, Vector3.Zero, view.Components), Memory);
+    }
+
+    // Reads the player directly, so it works before anything has asked for the entity list.
+    private IReadOnlyList<ActiveSkillLevel> ReadActiveSkillLevels()
+    {
+        var actor = ReadEntityAt(Reader.ReadLocalPlayer())?.GetComponent<Poe2Overlay.Core.Entities.Components.Actor>();
+        return actor is null
+            ? Array.Empty<ActiveSkillLevel>()
+            : actor.ActiveSkills
+                .Select(s => new ActiveSkillLevel(s.DisplayedName, s.SkillLevel, GrantedSkills.WeaponSet(s.IdAndEquipmentInfo)))
+                .ToArray();
+    }
+
     /// <summary>The area's walkable grid; null while loading or when it could not be read (see <see cref="TerrainStatus"/>).</summary>
     public TerrainData? Terrain { get { _wantTerrain = true; return _terrain; } }
     public string TerrainStatus => _terrainStatus;
