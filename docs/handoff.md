@@ -18,7 +18,10 @@ Last updated: 2026-12-23. Based on GitHub commit `2ff9778` plus that day's two f
 1. 28-second stall (00:45:24 to 00:45:52 on 2026-12-23): explained by NVIDIA driver (`nvlddmkm`) errors in Event Viewer
    at the same times. The gear read
    behind the 130 to 175 ms `gear events` delay now runs in the background; the cause of its slowness is unknown.
-   Check new `gear:` lines in `data/performance.log`.
+   First log after that
+   change: gear compare 127 ms, buffs 126 ms, terrain 129 ms together. Added `lock:` and `memory:` timing lines
+   (20 ms or more). Cause found: the two terrain signature scans (about 67 ms each, once per run) held the reader's
+   lock. They now have their own lock. Confirm no `lock:` lines in the next log, then decide whether to keep the timing.
 2. Per-frame drawing performance: not yet reviewed.
 3. General performance, compatibility and bug fixes (not specific plugins, see `docs/later.md`).
 4. GameHelper2 layer lacks GameHelper2's namespaces and static `Core`. Ask which plugins to port first.

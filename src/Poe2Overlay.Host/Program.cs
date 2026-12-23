@@ -97,6 +97,9 @@ if (spikes is not null)
         phase == "Render" ? "the plugin's drawing code" : "the plugin's update code, including game reads it makes");
     controller.TerrainRead = ms =>
         spikes.Note(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"terrain: read in {ms:0} ms (in the background)"));
+    reader.SlowLock = detail => spikes.Note($"lock: {detail}");
+    game!.SlowRead = (ms, bytes) => spikes.Note(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"memory: one read of {bytes} bytes took {ms:0} ms (thread {Environment.CurrentManagedThreadId})"));
     controller.BackgroundGearRead = (read, compare) =>
     {
         if (read + compare >= SpikeLog.TickLimitMs)
