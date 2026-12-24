@@ -57,7 +57,7 @@ To add a component: write `public sealed class Foo : EntityComponent` in `Entiti
 `Buffs.StatusEffects` lists an entity's effects (name, time left, charges, source id, flask slot), enriched with RePoE display name/description/category when `data/repoe/buffs.json` is loaded; `HasBuff(name)` and `GetBuff(name)` are shortcuts.
 `Stats` holds the (key, value) pairs the game keeps for an entity: `StatsChangedByItems`, `StatsChangedByBuffsAndActions`, `AllStats`, `GetValue`, `GetNamedStats`. `AllStats` and `GetValue` give one value per key (buffs/actions first, then items); the two lists repeat each other, so they are never added.
 `Base` exposes `RePoEItem` and `DisplayName` (live name with RePoE fallback).
-Keys are Stats.dat row indexes and the process has no names for them, so to look stats up by id put a JSON object such as
+Keys are Stats.dat row indexes plus 1 and the process has no names for them, so to look stats up by id put a JSON object such as
 `{"1234": "base_maximum_life"}` in `data/stat_names.json`; without it everything still works by number.
 
 ## How it finds your character
@@ -115,6 +115,7 @@ The Host loads whichever files exist at startup via `RePoEData` (loading makes n
 - `Mods` and `ObjectMagicProperties` decode all 5 mod arrays (`Implicit`, `Explicit`, `Enchant`, `Hellscape`, `Crucible`) via `Mods.dat`.
 - `Actor.ActiveSkills` and `Actor.Cooldowns` read skill/granted-effect metadata and cooldown buckets (cached with a 4 ms TTL alongside `Buffs.StatusEffects`, `Stats.AllStats`, and `AllMods`).
 - `GameController` exposes safe tick-thread events: `AreaChanged`, `EntityAdded`, `EntityRemoved`, `PlayerLevelUp`, and `PlayerDied`. Switching to another character does not count as a level-up or death.
+- A plugin that fails while loading is closed again (`Shutdown`), and the other plugins in its DLL still load.
 - `PluginLoader` supports optional `IPluginMetadata` (`PluginApiKind`, `PluginCapabilities`), automatic disable after 10 consecutive faults in `Tick` or in `Render`, counted separately (`IsDisabled`, `ResetFaults`, `ResetAllFaults`), runtime diagnostics (`GetDiagnostics` with `LastTickMs`/`MaxTickMs`/`LastRenderMs`/`MaxRenderMs`/`TotalFaults`/`LastError`, plus `ResetTimings`), and collectible in-memory hot-reload (`LoadFromCollectible`, `ReloadCollectible`) with shared-batch sibling assembly resolution for compat plugins.
 - `OverlayMenu` includes a sidebar plugin filter (when 4+ plugins are loaded) and a **Diagnostics** tab with live FPS, offset/game status, **Reload offsets**, **Reload plugins**, **Auto-reload** (debounced `plugins/` DLL watcher), **Reset timings**, per-plugin fault/timing table with **Reset** / **Reset all faults**, and a filterable **Recent Logs** viewer with **Copy logs** and **Clear logs**.
 - `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
@@ -131,6 +132,7 @@ The program closes when the game closes or crashes. Turn **Close when the game c
 If the graphics driver resets, the ImGui overlay creates a new device and carries on. This does not apply to `--gdi`.
 
 A settings file that cannot be opened (locked by another program) is left untouched; defaults are used until it can be read again.
+A save that finds the file held is tried a few times, and an interrupted save is recovered from its `.tmp` or `.bak` copy.
 
 ## Writing memory
 `Memory.Write<T>(resolve, value, expect)` and `Memory.WriteBytes(resolve, bytes)` are available through `PluginContext.Memory`
@@ -209,7 +211,8 @@ of the ones skipped. The cause is an estimate. Server lag is not measured, but a
     ebuffs [hexaddr]      buffs of the hovered entity (or one by address)
     stats [max]           player stat key/value pairs
     skills [raw|dump <name>] local player Actor.ActiveSkills and cooldown buckets (raw: record ids; dump: one skill's bytes)
-    mods [hexaddr]        BaseItemType, granted skills and decoded mods on hovered entity (or by address)
+    glory [hexid]         test read of each skill's current Glory (unverified layout, see docs/glory-notes.md)
+mods [hexaddr]        BaseItemType, granted skills and decoded mods on hovered entity (or by address)
     baseprobe <hexaddr>   locate an item's BaseItemTypes row (used to check the offset after a patch)
     plugins [reload|resetall|reset <name>] list loaded plugins, metadata, timings, and fault/disabled state (reload, reset all, or re-enable one)
     reloadoffsets         reload config/offsets.json at runtime without restarting

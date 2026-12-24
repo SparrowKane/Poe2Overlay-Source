@@ -31,6 +31,19 @@ Follow these in every session, with any AI assistant or helper.
 - Update `docs/handoff.md` and include it in every zip. Keep it short: replace old entries instead of
   building up a history.
 
+## Files from the built copy
+
+The owner sends the source or pre-built project. Building and running happen in a different folder, so files that are
+created or updated there are usually missing or out of date in what you receive. Ask for the current file before
+relying on it, whenever the task needs it:
+
+- `docs/verify-history.txt`: always ask for it before using it, as described at the top of this file.
+- `config/offsets.json`: after a `stamp` run, the built copy may hold newer values.
+- Logs and dumps in `data/`: `crash.log`, `performance.log`, `EntityBuffs.txt`, `EntityDump.txt`,
+  `EntityOverlay.diagnostics.txt` and the `BuffList.*.txt` files.
+- Settings and saved state in `data/`: `settings/`, `plugin-storage/`, `BuffList.json`.
+- Downloaded data: `data/repoe/`.
+
 ## Plugins that write memory
 
 Whenever a plugin or feature that writes memory (`Memory.Write` or `Memory.WriteBytes`) is added or changed,
@@ -52,6 +65,17 @@ Every new or changed plugin drawing must scale with the game window (see "Window
   `GameController.ScreenSize`.
 - Multiply by `HudScale.Ratio` any pixel value that no scope covers (line thickness, offsets), and anything passed to
   ImGui directly as a size, position or draw-list call.
+
+## Temporary testing plugins
+
+`docs/temporary-plugins.md` lists the "Temporary Testing Plugins", what each one does, and what is marked for removal.
+The aim is that no two plugins do or draw the same thing.
+
+- Before creating a plugin, or adapting one from another source, check the list for functions it shares.
+- Where there are shared functions, compare the two sources and write a new hybrid plugin from both.
+- When a hybrid plugin covers a temporary plugin's function, add that function to the "To remove" table. If other
+  plugins cover all of the temporary plugin's functions, so it is no longer of use, mark the whole plugin.
+- Include the updated list in the zip.
 
 ## Things to come back to
 

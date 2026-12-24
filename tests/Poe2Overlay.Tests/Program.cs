@@ -287,6 +287,34 @@ loader.ResetAllFaults();
 Check("ResetAllFaults re-enables disabled plugins", !loader.IsDisabled(faulty));
 Check("GetMetadata returns IPluginMetadata", PluginLoader.GetMetadata(faulty)?.ApiKind == PluginApiKind.Core);
 
+var loadRoot = Path.Combine(Path.GetTempPath(), $"poe2overlay_load_{Guid.NewGuid():N}");
+var loadPlugins = Path.Combine(loadRoot, "plugins");
+Directory.CreateDirectory(loadPlugins);
+try
+{
+    var ownDll = typeof(FailingInitPlugin).Assembly.Location;
+    File.Copy(ownDll, Path.Combine(loadPlugins, Path.GetFileName(ownDll)));
+    var partialLoader = new PluginLoader();
+    partialLoader.LoadFromCollectible(loadPlugins, new PluginContext
+    {
+        Memory = null!,
+        Offsets = null!,
+        Player = null!,
+        Game = null!,
+        DataDirectory = loadRoot,
+        Log = _ => { },
+    });
+    var names = partialLoader.Plugins.Select(p => p.Name).ToList();
+    Check("A plugin that fails to start does not stop the others in its DLL",
+        names.Contains("FaultyTestPlugin") && !names.Contains("FailingInitTestPlugin"));
+    Check("A plugin that fails to start is closed", File.Exists(Path.Combine(loadRoot, "failed-init-closed.txt")));
+    partialLoader.ShutdownAll();
+}
+finally
+{
+    Directory.Delete(loadRoot, recursive: true);
+}
+
 var renderLoader = new PluginLoader();
 var renderFaulty = new RenderFaultPlugin();
 ((List<IPlugin>)field.GetValue(renderLoader)!).Add(renderFaulty);
@@ -382,6 +410,31 @@ try
     File.WriteAllText(bakPath, "{ broken !");
     var restored = SettingsStore.Load<SampleSettings>(bakPath);
     Check("SettingsStore restores from .bak on corrupt JSON", restored.MaxRange.Value == 77);
+
+    var heldPath = Path.Combine(storeTemp, "HeldDuringSave.json");
+    var held = new SampleSettings();
+    SettingsStore.Save(held, heldPath);
+    SettingsStore.Flush();
+    var holder = new FileStream(heldPath, FileMode.Open, FileAccess.Read, FileShare.None);
+    var release = Task.Run(() => { Thread.Sleep(200); holder.Dispose(); });
+    held.MaxRange.Value = 55;
+    SettingsStore.Save(held, heldPath);
+    SettingsStore.Flush();
+    release.Wait();
+    Check("SettingsStore retries a save while the file is briefly held",
+        SettingsStore.Load<SampleSettings>(heldPath).MaxRange.Value == 55);
+
+    var interruptedPath = Path.Combine(storeTemp, "Interrupted.json");
+    File.WriteAllText(interruptedPath + ".bak", "{ \"MaxRange\": 21 }");
+    File.WriteAllText(interruptedPath + ".tmp", "{ \"MaxRange\": 22 }");
+    Check("SettingsStore recovers the newest copy after an interrupted save",
+        SettingsStore.Load<SampleSettings>(interruptedPath).MaxRange.Value == 22);
+    File.WriteAllText(interruptedPath + ".tmp", "{ cut off");
+    Check("SettingsStore falls back to .bak when the newest copy is cut off",
+        SettingsStore.Load<SampleSettings>(interruptedPath).MaxRange.Value == 21);
+    File.Delete(interruptedPath + ".tmp");
+    Check("SettingsStore does not bring back a deleted settings file from .bak",
+        SettingsStore.Load<SampleSettings>(interruptedPath).MaxRange.Value == 10);
 
     var combined = Poe2Overlay.Core.Entities.Components.Stats.Combine(
         new Dictionary<int, int> { [1] = 583, [2] = 7 }, new Dictionary<int, int> { [1] = 583, [3] = 4 });
@@ -647,6 +700,17 @@ sealed class NullCanvas : IOverlayCanvas
     public void Rect(float x, float y, float w, float h, uint colorArgb, bool filled = false) { }
     public void Line(float x1, float y1, float x2, float y2, uint colorArgb, float thickness = 1f) { }
     public System.Numerics.Vector2 MeasureText(string text) => System.Numerics.Vector2.Zero;
+}
+
+// Declared before the other test plugins, so loading them shows that its failure does not stop them.
+sealed class FailingInitPlugin : IPlugin
+{
+    private string? _data;
+    public string Name => "FailingInitTestPlugin";
+    public void Initialize(PluginContext context) { _data = context.DataDirectory; throw new InvalidOperationException("init-boom"); }
+    public void Tick() { }
+    public void Render(IOverlayCanvas canvas) { }
+    public void Shutdown() { if (_data is not null) File.WriteAllText(Path.Combine(_data, "failed-init-closed.txt"), ""); }
 }
 
 sealed class FaultyPlugin : IPlugin, IPluginMetadata
