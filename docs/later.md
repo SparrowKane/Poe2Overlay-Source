@@ -15,6 +15,10 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 - Plugin candidates suggested after the map plugin, not yet approved: NinjaPricer with Loot highlighter; HealthBars
   against Monster overlay; a small flask automation (ideas from ReAgent); PickIt (the sender cannot move the mouse).
 
+- Look into adding controller support (owner, 2026-12-24). The controller layout puts some panels elsewhere in the UI.
+
+- Remind the owner: after meeting an Azmerian Spirit, send `data/AreaMap.log` (needed for spirit labels).
+
 ## Ideas
 
 The owner's ideas, not yet implemented. Do not start one until the owner asks.

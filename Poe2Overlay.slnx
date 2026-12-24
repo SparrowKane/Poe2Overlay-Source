@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/plugins/">
+    <Project Path="plugins/AreaMap/AreaMap.csproj" />
     <Project Path="plugins/BuffList/BuffList.csproj" />
     <Project Path="plugins/ExileCore2Demo/ExileCore2Demo.csproj" />
     <Project Path="plugins/GameHelper2Demo/GameHelper2Demo.csproj" />

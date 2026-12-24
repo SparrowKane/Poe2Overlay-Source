@@ -21,7 +21,8 @@ date are not added unless the owner says so.
 
 ## To remove
 
-Functions now covered by a hybrid plugin. Nothing yet.
+Functions now covered by a hybrid plugin.
 
 | Temporary plugin | Function | Covered by | Whole plugin? |
 | --- | --- | --- | --- |
+| `MapOverlay` | Walls and living monsters on the large map | `AreaMap` (Area map) | Yes |

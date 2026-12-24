@@ -41,7 +41,7 @@ at once, which `plugins/GrantedSkillsOverlay` draws as a panel.
 `GameController.EntityList` gives `Entity` objects (path, id, `Pos`, `Kind`, `Rarity`, `IsAlive`, `DistanceTo`) and
 `GameController.Player` is the local player as an `Entity`. Components are typed wrappers found with `GetComponent<T>()`
 (`Life`, `Render`, `Positioned`, `Targetable`, `Chest`, `ObjectMagicProperties`, `Mods`, `Player`, `Base`, `Buffs`, `Stats`,
-`WorldItem`, `Stack`, `Charges`, `Shrine`, `RenderItem`, `StateMachine`, `Actor`, `Transitionable`, `TriggerableBlockage`, `Monolith`); the class name is the
+`WorldItem`, `Stack`, `Charges`, `Shrine`, `RenderItem`, `StateMachine`, `Actor`, `Transitionable`, `TriggerableBlockage`, `Monolith`, `MinimapIcon`); the class name is the
 game's component name, and values are read live through the GameOffsets structs, so fixing a struct fixes every plugin.
 `EntityKind` includes `Player`, `Monster`, `Npc`, `WorldItem`, `Chest`, `Terrain`, `Portal`, `Shrine`, and `AreaTransition`.
 `GameController.ServerData` gives a lazy snapshot of the local player's `ServerDataStructure` and `PlayerInventories` (including `Base`, RePoE metadata, `Stack`, and `Charges` for flasks).
@@ -52,6 +52,19 @@ the character. Turn it off in the menu once you have checked it.
 `GameController.LargeMap` gives the open map's centre and grid-to-pixel scale; `plugins/MapOverlay` draws the walls
 The walls are built in the background, so they can appear a moment after loading.
 and monsters on it. `TerrainData.HeightAt(x, y)` gives ground height.
+
+`plugins/AreaMap` ("Area map") draws the walls and monsters too, plus markers on the large map for players, NPCs,
+chests, shrines, exits and anything else the game has an icon for. Things that stay put are remembered after they go out
+of range, until the area changes. Where the game has its own icon, only the label is added until the thing is out of
+range. A shrine or other game icon that stops being targetable is treated as used and dropped, and one whose icon changes
+loses its label. Checkpoints are diamonds (blue once activated; grey before), labelled only while not active. Other labels show at any distance until the
+thing is used. Exits are labelled with the area they lead to when it can be read, until
+they have been on screen in that area instance. With a `data/targets.json` in Radar's format, the places it names by
+tile file are shown across the whole map from the start. Nothing is drawn over the checkpoint travel screen. Changes to shrines and game icons, transition destinations and
+spirits are recorded in
+`data/AreaMap.log`. Ordinary chests are off by
+default. Turn Map overlay off while using it, or walls are drawn twice.
+
 To add a component: write `public sealed class Foo : EntityComponent` in `Entities/Components.cs`. `plugins/MonsterOverlay` is the example.
 
 `Entity.IsKnownFriendly` marks entities on the `KnownFriendlies` list (`Entities/KnownFriendlies.cs`), currently the

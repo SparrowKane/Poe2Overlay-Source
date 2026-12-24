@@ -2,10 +2,11 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-24. Based on GitHub commit `4505e79`.
+Last updated: 2026-12-24. Based on GitHub commit `7f0134e`.
 
 ## Last finished changes
 
+- `performance.log` to 2026-12-24 01:14: no `Entity buff log Tick` stall after 2026-12-23 22:56.
 - Checked in game: Diagnostics timings; terrain signature scans use their own lock (no `lock:` lines, no slow gear
   compare). The temporary `lock:` and `memory:` timing lines are kept for now.
 - Checked in game: the area shows correctly after changing characters; "Close when the game closes" works.
@@ -49,25 +50,27 @@ Last updated: 2026-12-24. Based on GitHub commit `4505e79`.
 - Entity buff log: file writes moved off the update thread and monster scans limited to 10 ms per update, after
   128 to 757 ms stalls in `performance.log`.
 
-## Next task (chosen by the owner, 2026-12-24; not started)
+## Next task (chosen by the owner; step 1 delivered 2026-12-24)
 
-A new hybrid map plugin combining ExileCore2's Radar (https://github.com/exCore2/Radar) and MinimapIcons
-(https://github.com/exCore2/MinimapIcons).
+A hybrid map plugin from ExileCore2's Radar (read at 8e228df) and MinimapIcons (read at 25b8c9b). Neither has a license
+file: write our own code from their behavior, and do not copy their code or data files.
 
-- Radar (read at 8e228df): walkable map layout, and paths to named targets on the large map and in the world.
-- MinimapIcons (read at 25b8c9b): map icons for monsters, chests, shrines, NPCs, players and other entities.
-- First compare both, and `MapOverlay` and `TerrainOverlay` here, function by function; then follow the temporary-plugin
-  rules in `AGENTS.md`, including the "To remove" table.
-- Neither repository had a license file: write our own code from their behavior, and do not copy their code or data
-  files (such as Radar's `targets.json`). This repository is public.
-- It only reads and draws, so it sends no input. Keep in-game checking to looking at the map.
-- Only skimmed so far; check what the compatibility layer and Core already provide before planning.
-
-## Before the next task
-
-- Ask for `data/performance.log` (see `docs/later.md`).
-- Ask which delivered zips are applied. The latest code change is the Entity buff log one
-  (`Poe2Overlay-bufflog-fix.zip`); the GitHub copy may not have it or the Input Limiter.
+- Step 1, delivered in `Poe2Overlay-areamap-step1.zip`: `plugins/AreaMap/` (walls, monsters, entity markers,
+  remembered when out of range), a `MinimapIcon` component (`Components.cs`, `MinimapIconOffsets.cs`),
+  `Poe2Overlay.slnx`, `README.md`, `docs/temporary-plugins.md` (Map overlay marked for removal). Checked in game: draws as intended.
+- Follow-up in `Poe2Overlay-areamap-fix1.zip`: used things lose their marker or label, checkpoints are diamonds.
+- `Poe2Overlay-areamap-fix4.zip` (includes fix1 to fix3): travel screen = GameUi child 65, completed icons by name,
+  exit destinations (searched for in the `AreaTransition` component), spirit paths logged. In-game check pending.
+- Owner requirements: usable objects are labelled until used (not ordinary chests); checkpoints only while not active.
+- `Poe2Overlay-areamap-fix5.zip` (after fix4): tile names (`TerrainData.Tiles`), named places from an owner-supplied
+  `data/targets.json` (`plugins/AreaMap/Targets.cs`), exit labels hidden once on screen, per area instance. In-game
+  check pending. Travel screen, checkpoint and mechanic labels: owner confirmed.
+- Open: Azmerian Spirit labels wait for their paths from `data/AreaMap.log`.
+- Not in step 1: hidden-monster state, special-mod icons, hiding a game icon the game itself has hidden, and the small
+  minimap.
+- Step 2: tile names (`TileStructure.TgtFilePtr`), named targets and paths on the large map and in the world. Optionally
+  read a `data/targets.json` in Radar's format that the owner supplies (never committed or zipped); otherwise name
+  targets automatically, with a menu to pick them.
 
 ## Next steps
 
