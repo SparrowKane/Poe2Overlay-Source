@@ -54,6 +54,10 @@ The walls are built in the background, so they can appear a moment after loading
 and monsters on it. `TerrainData.HeightAt(x, y)` gives ground height.
 To add a component: write `public sealed class Foo : EntityComponent` in `Entities/Components.cs`. `plugins/MonsterOverlay` is the example.
 
+`Entity.IsKnownFriendly` marks entities on the `KnownFriendlies` list (`Entities/KnownFriendlies.cs`), currently the
+Ravenous Swarm. They stay in the entity list, but Monster overlay (bars, names, counts, alerts) and Map overlay leave
+them out.
+
 `Buffs.StatusEffects` lists an entity's effects (name, time left, charges, source id, flask slot), enriched with RePoE display name/description/category when `data/repoe/buffs.json` is loaded; `HasBuff(name)` and `GetBuff(name)` are shortcuts.
 `Stats` holds the (key, value) pairs the game keeps for an entity: `StatsChangedByItems`, `StatsChangedByBuffsAndActions`, `AllStats`, `GetValue`, `GetNamedStats`. `AllStats` and `GetValue` give one value per key (buffs/actions first, then items); the two lists repeat each other, so they are never added.
 `Base` exposes `RePoEItem` and `DisplayName` (live name with RePoE fallback).
@@ -74,7 +78,7 @@ All game-specific numbers live in `config/offsets.json`; after a patch you edit 
 MSVC container layouts that are not game-specific (std::wstring) live in code.
 
 ## Writing a plugin (ExileCore-style API)
-Derive from `BaseSettingsPlugin<TSettings>` (see `plugins/ApiDemo`). `TSettings` implements `ISettings` and declares setting nodes
+Derive from `BaseSettingsPlugin<TSettings>` (see `plugins/MonsterOverlay`). `TSettings` implements `ISettings` and declares setting nodes
 (`ToggleNode`, `RangeNode<T>`, `ColorNode`, `HotkeyNode`, `TextNode`, `ListNode`, `ButtonNode`). Override `Initialise`, `Tick` (tick thread),
 `Render` (UI thread, draw only), `AreaChange`, `DrawSettings`, `OnClose`. Use `GameController` for game data and `Graphics` for drawing; ImGui.NET
 is referenced by Core, so `ImGui.*` is available in plugins while `Graphics.SupportsImGui` is true. Settings live in `data/settings/<PluginName>.json`.
@@ -101,7 +105,7 @@ Any settings class works with Core's base class if it has a public `ToggleNode E
 `src/Poe2Overlay.Compat.GameHelper2` provides a source-compatibility layer for MordWraith/Gordin GameHelper2 plugins on top of Core:
 `GameHelper.Plugin.IPSettings`, `GameHelper.Plugin.PCore<TSettings>` (`OnEnable`, `OnDisable`, `DrawUI`, `DrawSettings`, `DllDirectory`, `Core`),
 and `GameHelper.RemoteObjects` (`GameHelperCore` with `GetLocalPlayerLife`/`GetLocalPlayerBuffs`/`GetLocalPlayerStats`/`GetLocalPlayerNamedStats`/`GetLocalPlayerActor`/`GetLocalPlayerPlayer` and RePoE lookups, `GameStates`, `InGameStateObject` with `HoveredEntity`/`IsUiOpen`/`GameUi` (`ImportantUiElements` + live `UiElement`), `AreaInstance` with `CurrentAreaName`/`CurrentAreaId`/`IsTown`/`AreaTags`/`ValidEntities`/`ServerData`/`PlayerInventories`/`GetInventory`, `WorldData`).
-See `plugins/GameHelper2Demo` for a minimal template.
+See `plugins/GameHelper2Demo` for a minimal template. It and `plugins/ExileCore2Demo` draw nothing.
 
 ## RePoE PoE2 static data
 Run `scripts/update-repoe.ps1` to download `world_areas.json`, `base_items.json`, and `buffs.json` (plus optional `mods.json` and `stats.json`) from `https://repoe-fork.github.io/poe2/` into `data/repoe/`.
@@ -118,7 +122,7 @@ The Host loads whichever files exist at startup via `RePoEData` (loading makes n
 - A plugin that fails while loading is closed again (`Shutdown`), and the other plugins in its DLL still load.
 - `PluginLoader` supports optional `IPluginMetadata` (`PluginApiKind`, `PluginCapabilities`), automatic disable after 10 consecutive faults in `Tick` or in `Render`, counted separately (`IsDisabled`, `ResetFaults`, `ResetAllFaults`), runtime diagnostics (`GetDiagnostics` with `LastTickMs`/`MaxTickMs`/`LastRenderMs`/`MaxRenderMs`/`TotalFaults`/`LastError`, plus `ResetTimings`), and collectible in-memory hot-reload (`LoadFromCollectible`, `ReloadCollectible`) with shared-batch sibling assembly resolution for compat plugins.
 - `OverlayMenu` includes a sidebar plugin filter (when 4+ plugins are loaded) and a **Diagnostics** tab with live FPS, offset/game status, **Reload offsets**, **Reload plugins**, **Auto-reload** (debounced `plugins/` DLL watcher), **Reset timings**, per-plugin fault/timing table with **Reset** / **Reset all faults**, and a filterable **Recent Logs** viewer with **Copy logs** and **Clear logs**.
-- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
+- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts and monster counts; `SamplePlugin` (Status panel) shows character level, vitals, area name, level and hash, and entity counts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
 - Effect types (`BuffKind`): 1 buff, 2 debuff, 4 flask, 5 hex, 13 herald, 14 mark, 17 charm, 18 no RePoE category. `IsDebuff` covers debuffs, hexes and marks. `BuffList` announces a type that is not listed, and its **Hide internal effects** setting hides effects marked invisible (flasks excepted).
 - Stateful / interactive plugin services (`PluginServices.cs`) are wired into `PluginContext` per plugin by `PluginLoader.CreatePluginContext`:
   - `Storage` (`PluginStorage`) — sandboxed local storage under `data/plugin-storage/<plugin>/` with atomic writes, JSON helpers, and path-traversal guards.

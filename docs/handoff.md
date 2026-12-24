@@ -31,7 +31,16 @@ Last updated: 2026-12-23. Based on GitHub commit `7a4fc08`.
 - Plugin loading: a plugin that fails to start is closed, and no longer hides the others in its DLL
   (`PluginLoader.cs`, with offline tests; owner's test run pending).
 
-- Added the temporary testing plugin rules (`AGENTS.md`) and list (`docs/temporary-plugins.md`).
+- Temporary testing plugins: duplicate functions condensed, one owner each (`docs/temporary-plugins.md`). `ApiDemo`
+  removed; compatibility demos draw nothing; monster counts moved to Monster overlay, item drop level to Loot
+  highlighter, area name to Status panel. Checked in game.
+
+- Known friendlies (`KnownFriendlies.cs`, `Entity.IsKnownFriendly`) are hidden on Monster overlay and Map overlay.
+  Checked in game. The swarm cannot be targeted. The reaction-byte friendliness test is still unconfirmed.
+
+- Added ideas to `docs/later.md` (Input Limiter, character build guides) and the input rule to `AGENTS.md`.
+  The limit covers all interactions, memory writes by plugins and the owner's own presses included.
+  Added owner priority and forced-disconnect handling to the Input Limiter idea.
 
 ## Next steps
 

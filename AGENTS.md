@@ -71,6 +71,9 @@ Every new or changed plugin drawing must scale with the game window (see "Window
 `docs/temporary-plugins.md` lists the "Temporary Testing Plugins", what each one does, and what is marked for removal.
 The aim is that no two plugins do or draw the same thing.
 
+- The group is the plugins that existed on 2026-12-23. "Temporary" describes their status for now. Do not add to the
+  group, or take a plugin out of it, unless the owner says so.
+- Each function lives on the one plugin best suited to it. Another plugin keeps a copy only when it needs it to work.
 - Before creating a plugin, or adapting one from another source, check the list for functions it shares.
 - Where there are shared functions, compare the two sources and write a new hybrid plugin from both.
 - When a hybrid plugin covers a temporary plugin's function, add that function to the "To remove" table. If other
@@ -81,9 +84,13 @@ The aim is that no two plugins do or draw the same thing.
 
 Whenever the owner mentions returning to something later, add it to `docs/later.md` and include that file in
 the zip. Remove an entry only when it is done or the owner drops it.
+New ideas the owner wants to keep for later go under "Ideas" in that file.
 
 ## Ground rules
 
+- Finish the shared input sender and the Input Limiter plugin before starting work on any plugin that may send input
+  to, or otherwise act on, the game (see `docs/later.md`). Every such interaction, memory writes by plugins included,
+  goes through that sender and counts towards its limit. The owner's own key presses and mouse clicks count too.
 - `Poe2Overlay` is the root folder.
 - Do not remove write access from the program.
 - Ignore account ban risks. Assume all work is done on throwaway accounts.

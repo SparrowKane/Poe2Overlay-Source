@@ -531,6 +531,11 @@ else
     Console.WriteLine("  [SKIP] Host Release plugins directory not found for compat resolution check.");
 }
 
+Check("A known friendly is matched with and without a level suffix",
+    Poe2Overlay.Core.Entities.KnownFriendlies.Contains("Metadata/Monsters/X/RavenousSwarmPlayerSummoned") &&
+    Poe2Overlay.Core.Entities.KnownFriendlies.Contains("Metadata/Monsters/X/RavenousSwarmPlayerSummoned@12"));
+Check("Other monsters are not known friendlies", !Poe2Overlay.Core.Entities.KnownFriendlies.Contains("Metadata/Monsters/X/RavenousSwarm@12"));
+
 var watch = new AreaWatch();
 Check("AreaWatch waits while no area can be read", !watch.Update(5, 0, 0));
 Check("AreaWatch reports the first readable area once", watch.Update(5, 0x1000, 7) && !watch.Update(5, 0x1000, 7));
