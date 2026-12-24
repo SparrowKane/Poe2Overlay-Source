@@ -2,7 +2,7 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-23. Based on GitHub commit `7a4fc08`.
+Last updated: 2026-12-24. Based on GitHub commit `4505e79`.
 
 ## Last finished changes
 
@@ -26,10 +26,10 @@ Last updated: 2026-12-23. Based on GitHub commit `7a4fc08`.
   overlay visuals.
 
 - Settings saving: a held file is retried, and an interrupted save is recovered (`SettingsStore.cs`, with offline tests;
-  owner's test run pending).
+  owner's tests passed 2026-12-24).
 
 - Plugin loading: a plugin that fails to start is closed, and no longer hides the others in its DLL
-  (`PluginLoader.cs`, with offline tests; owner's test run pending).
+  (`PluginLoader.cs`, with offline tests; owner's tests passed 2026-12-24).
 
 - Temporary testing plugins: duplicate functions condensed, one owner each (`docs/temporary-plugins.md`). `ApiDemo`
   removed; compatibility demos draw nothing; monster counts moved to Monster overlay, item drop level to Loot
@@ -38,9 +38,36 @@ Last updated: 2026-12-23. Based on GitHub commit `7a4fc08`.
 - Known friendlies (`KnownFriendlies.cs`, `Entity.IsKnownFriendly`) are hidden on Monster overlay and Map overlay.
   Checked in game. The swarm cannot be targeted. The reaction-byte friendliness test is still unconfirmed.
 
-- Added ideas to `docs/later.md` (Input Limiter, character build guides) and the input rule to `AGENTS.md`.
-  The limit covers all interactions, memory writes by plugins and the owner's own presses included.
-  Added owner priority and forced-disconnect handling to the Input Limiter idea.
+- Input Limiter and shared sender added: `src/Poe2Overlay.Core/Interaction/`, `plugins/InputLimiter/`, a write gate in
+  `MemoryReader` (`WriteResult.Limited`), `Program.cs`, `Poe2Overlay.slnx`, offline tests. Kicks are read from
+  `logs/Client.txt`. Owner's tests passed (0 failed, 2026-12-24); the settings page shows it is
+  counting and watching the log. A real kick is not yet seen (`docs/later.md`).
+- Input hooks are now reinstalled every 2 s (`InputControl.cs`), because Windows can remove them silently. Owner's
+  Client.txt confirms the log line layout the watcher expects (checked against other disconnect lines).
+- Limiter checked in game with a fake kick line: warning, console line and temporary limit work (the first attempt
+  showed nothing; cause unknown).
+- Entity buff log: file writes moved off the update thread and monster scans limited to 10 ms per update, after
+  128 to 757 ms stalls in `performance.log`.
+
+## Next task (chosen by the owner, 2026-12-24; not started)
+
+A new hybrid map plugin combining ExileCore2's Radar (https://github.com/exCore2/Radar) and MinimapIcons
+(https://github.com/exCore2/MinimapIcons).
+
+- Radar (read at 8e228df): walkable map layout, and paths to named targets on the large map and in the world.
+- MinimapIcons (read at 25b8c9b): map icons for monsters, chests, shrines, NPCs, players and other entities.
+- First compare both, and `MapOverlay` and `TerrainOverlay` here, function by function; then follow the temporary-plugin
+  rules in `AGENTS.md`, including the "To remove" table.
+- Neither repository had a license file: write our own code from their behavior, and do not copy their code or data
+  files (such as Radar's `targets.json`). This repository is public.
+- It only reads and draws, so it sends no input. Keep in-game checking to looking at the map.
+- Only skimmed so far; check what the compatibility layer and Core already provide before planning.
+
+## Before the next task
+
+- Ask for `data/performance.log` (see `docs/later.md`).
+- Ask which delivered zips are applied. The latest code change is the Entity buff log one
+  (`Poe2Overlay-bufflog-fix.zip`); the GitHub copy may not have it or the Input Limiter.
 
 ## Next steps
 

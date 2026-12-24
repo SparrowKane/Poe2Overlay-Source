@@ -140,7 +140,7 @@ A save that finds the file held is tried a few times, and an interrupted save is
 
 ## Writing memory
 `Memory.Write<T>(resolve, value, expect)` and `Memory.WriteBytes(resolve, bytes)` are available through `PluginContext.Memory`
-and `GameController.Memory` (also in the ExileCore2 layer). The framework itself never writes.
+and `GameController.Memory` (also in the ExileCore2 layer). The framework itself never writes. Every write counts towards the input limit (see "Input Limiter").
 
 `resolve` follows the pointers to the address and is run twice right before writing, so do the lookup inside it:
 
@@ -152,6 +152,24 @@ and `GameController.Memory` (also in the ExileCore2 layer). The framework itself
 The write is refused unless both lookups agree, the whole range is committed and writable, and `expect` (optional)
 accepts the current value. The `WriteResult` says which check failed. No check can guarantee the game will not crash.
 Changes are to the client's copy only, so values the server owns are not changed on the server.
+
+## Input Limiter
+
+Every interaction with the game goes through one sender in Core (`InputControl`): plugin key presses and clicks,
+plugin memory writes, and, for counting, your own key presses, mouse clicks and wheel notches (also from
+auto-clickers). The **Input Limiter** plugin sets the limit:
+
+- **Actions per second** (default 10) covers everything within any one second.
+- Your input goes first. Plugins get what is left, and never the part **kept free for you** (default 2). Your input is
+  only held back during a temporary limit.
+- A "too many actions" kick is read from the game's `logs/Client.txt` (English client). The busiest second of the five
+  before it decides who caused it. If plugins made at least half, the actions per second drop by one. Otherwise your
+  input is limited for a while (default 5 a second for 45 s; 30 to 60 s). A warning shows the counts, and the menu can
+  undo the change. If nothing was counted, you are only warned.
+- Esc, Tab, Shift, Ctrl, Alt and the Windows keys are never held back.
+- Windows can silently remove an input hook that answered too slowly, so the hooks are reinstalled every 2 seconds.
+- With the plugin off or not loaded, your input passes untouched and plugin actions and memory writes are refused
+  (`WriteResult.Limited`).
 
 ## Offline Tests
 Run the zero-dependency verification suite (`tests/Poe2Overlay.Tests`) to check the `Marshal.OffsetOf` struct assertions, `RePoEData` loading and O(1) name lookups, `OffsetStore` / `SettingsStore` round-trips (including `.bak` recovery and `.corrupt` fallback), `LogBuffer`, `PluginStorage` concurrency, `PluginLoader` fault isolation/diagnostics/capabilities, and collectible sibling assembly resolution:

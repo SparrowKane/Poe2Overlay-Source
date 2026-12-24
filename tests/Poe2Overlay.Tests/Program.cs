@@ -3,6 +3,7 @@ using GameOffsets.Objects.FilesStructures;
 using Poe2Overlay.Core.Api;
 using Poe2Overlay.Core.Diagnostics;
 using Poe2Overlay.Core.Game;
+using Poe2Overlay.Core.Interaction;
 using Poe2Overlay.Core.Memory;
 using Poe2Overlay.Core.Offsets;
 using Poe2Overlay.Core.Plugins;
@@ -613,6 +614,35 @@ using (var self = OperatingSystem.IsWindows() ? GameProcess.Attach(System.Diagno
         }
         finally { Marshal.FreeHGlobal(block); }
     }
+}
+
+Console.WriteLine("=== Input limiter ===");
+{
+    var limiter = new ActionLimiter();
+    var plugins = Enumerable.Range(0, 20).Count(_ => limiter.TryPluginAction(1000));
+    Check("Plugins leave the reserve free", plugins == 8);
+    Check("The owner is not refused", Enumerable.Range(0, 5).All(_ => limiter.TryOwnerAction(1000)));
+    Check("The limit frees up after a second", limiter.TryPluginAction(2000));
+    Check("Plugins are blamed for their burst", limiter.Diagnose(2000).Cause == KickCause.Plugins);
+
+    var clicks = new ActionLimiter();
+    for (var i = 0; i < 12; i++) clicks.TryOwnerAction(1000 + i * 50);
+    Check("The owner is blamed for fast clicking", clicks.Diagnose(2000) == new KickDiagnosis(KickCause.Owner, 12, 0));
+    Check("Old actions blame nobody", clicks.Diagnose(20_000).Cause == KickCause.Unknown);
+    clicks.StartTemporaryLimit(3000, 30_000);
+    Check("The temporary limit holds the owner back", Enumerable.Range(0, 9).Count(_ => clicks.TryOwnerAction(3000)) == 5);
+    Check("The temporary limit ends", Enumerable.Range(0, 9).All(_ => clicks.TryOwnerAction(34_000)));
+
+    var path = Path.Combine(Path.GetTempPath(), "poe2overlay-client-" + Guid.NewGuid().ToString("N") + ".txt");
+    const string kick = "2026/12/24 10:00:00 1 a [INFO Client 1] Abnormal disconnect: You have been kicked for performing too many actions too fast.\n";
+    File.WriteAllText(path, kick);
+    var watcher = new KickLogWatcher(path);
+    Check("An old kick is ignored", !watcher.Poll());
+    File.AppendAllText(path, "2026/12/24 10:00:01 1 a [INFO Client 1] #Someone: Abnormal disconnect: You have been kicked for performing too many actions too fast.\n");
+    Check("The words in chat are ignored", !watcher.Poll());
+    File.AppendAllText(path, kick);
+    Check("A new kick is seen once", watcher.Poll() && !watcher.Poll());
+    File.Delete(path);
 }
 
 Console.WriteLine("=== Gear change tracking ===");

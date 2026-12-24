@@ -6,6 +6,11 @@ This folder is the project root. See `README.md` for how the project works.
 `docs/verify-history.txt`.** It holds the results of the console's `verify` command; the latest run with no failures
 is the known good state. After such a change, ask for a new `verify` run in game and compare.
 
+## Starting a session
+
+Read `docs/handoff.md` first. Its "Next task" section says what the owner chose to work on next, and
+`docs/later.md` holds reminders to raise.
+
 ## How to deliver work
 
 Follow these in every session, with any AI assistant or helper.

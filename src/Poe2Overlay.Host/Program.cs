@@ -40,6 +40,9 @@ var gamePatched = false;
 CheckGameBuild();
 
 var memory = new MemoryReader(game);
+var gameFolder = Path.GetDirectoryName(game.MainModule.FileName);
+Poe2Overlay.Core.Interaction.InputControl.Shared.SetGame(game.Process.Id, gameFolder);
+memory.SetWriteGate(Poe2Overlay.Core.Interaction.InputControl.Shared.TryPluginAction);
 var signatures = new SignatureScanner(game);
 
 GameReader reader;
