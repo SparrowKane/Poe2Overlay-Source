@@ -635,6 +635,14 @@ void VerifyCommand()
             : (info.Level is >= 1 and <= 100 && info.LifeMax > 0, $"level {info.Level}, life {info.LifeCurrent}/{info.LifeMax}");
     });
 
+    Check("Area level", () =>
+    {
+        var area = reader!.ReadAreaSummary();
+        return area is null
+            ? (false, reader.Status)
+            : (area.Level is >= 1 and <= 100, $"level {area.Level}");
+    });
+
     var data = ServerDataReader.Read(memory!, reader!);
     var gear = data?.Inventories
         .Where(inv => GrantedSkills.IsGearSlot((InventoryId)inv.InventoryId))

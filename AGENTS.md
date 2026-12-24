@@ -10,7 +10,8 @@ is the known good state. After such a change, ask for a new `verify` run in game
 
 Follow these in every session, with any AI assistant or helper.
 
-- Do not build or test, and do not say that you can't. The owner does all building and testing locally.
+- Do not build or test. The owner does all building and testing locally, so do not say that you can't, or that a
+  change is untested or not built.
 - Send changed and new files as a zip that keeps their paths from the project root, so it can be
   extracted over the local copy. Include only those files.
 - Do not push to GitHub. The owner updates the local copy and uploads it manually.
@@ -77,3 +78,7 @@ Use these for useful information whenever possible:
 - ExileCore2: https://github.com/exCore2/ExileCore2
 - PoE2DB: https://poe2db.tw/us/
 - Path of Exile 2 wiki: https://www.poe2wiki.net/
+- Official patch notes: https://pathofexile2.com/community/patch-notes/new (needs JavaScript; if it cannot be read,
+  search the web or ask the owner to paste the notes)
+- Maxroll news, patch notes and general game information: https://maxroll.gg/poe2/category/news (direct page reads
+  are refused; find its articles with web search)

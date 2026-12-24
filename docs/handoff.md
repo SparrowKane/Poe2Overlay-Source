@@ -2,27 +2,25 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-23. Based on GitHub commit `2ff9778` plus that day's two fix zips, which the owner applied
-(191 tests passed) and may not have uploaded.
+Last updated: 2026-12-23. Based on GitHub commit `7a4fc08`.
 
 ## Last finished changes
 
-- Delivered, not yet built or tested: Diagnostics timings show averages, previous max and the time since reset
-  (auto reset at 999:59:59). Gear inventories are read and compared in the background.
+- Checked in game: Diagnostics timings; terrain signature scans use their own lock (no `lock:` lines, no slow gear
+  compare). The temporary `lock:` and `memory:` timing lines are kept for now.
 - Checked in game: the area shows correctly after changing characters; "Close when the game closes" works.
 - Not yet checked: graphics device recovery after a driver reset (see `docs/later.md`).
 - Owner requirement: never attach to a new or second game instance without a restart of the Host, whatever the settings.
 
 ## Next steps
 
-1. 28-second stall (00:45:24 to 00:45:52 on 2026-12-23): explained by NVIDIA driver (`nvlddmkm`) errors in Event Viewer
-   at the same times. The gear read
-   behind the 130 to 175 ms `gear events` delay now runs in the background; the cause of its slowness is unknown.
-   First log after that
-   change: gear compare 127 ms, buffs 126 ms, terrain 129 ms together. Added `lock:` and `memory:` timing lines
-   (20 ms or more). Cause found: the two terrain signature scans (about 67 ms each, once per run) held the reader's
-   lock. They now have their own lock. Confirm no `lock:` lines in the next log, then decide whether to keep the timing.
-2. Per-frame drawing performance: not yet reviewed.
+1. Game patch of 2026-12-23 (build-20261223-022830, module size 0x5406000): `AreaInstance.AreaLevel` moved from
+   0xCC to 0xD0. Checked in game: `verify` passes 11 of 11 and the value matches the game's Monster Level (26 in G2_6,
+   where the area table says 21). `AreaHash` unchanged. `AtlasNode` and area level offsets match
+   Gordin/GameHelper2 179a0a0 (signatures identical; MordWraith not yet updated). A Discord post reports Stats.dat and Animation.dat row shifts; an old `data/stat_names.json`
+   would give wrong names (the owner has none).
+2. Per-frame drawing: reviewed and closed (120 FPS held; no change needed).
 3. General performance, compatibility and bug fixes (not specific plugins, see `docs/later.md`).
 4. GameHelper2 layer lacks GameHelper2's namespaces and static `Core`. Ask which plugins to port first.
-5. Unchecked: whether `HPPercentage` and `IsPeaceful` (towns only here) behave as in ExileCore2.
+5. ExileCore2 layer now matches ExileCore2.dll: HP and mana percentages exclude reserved amounts; `IsPeaceful` covers
+   towns and hideouts (hideout = area id starting with `Hideout`; matches the area data; in-game check in `docs/later.md`).
