@@ -55,7 +55,9 @@ public sealed record IngameStateSnapshot(
     public UiElementInfo? Get(string uiName) => Ui.GetValueOrDefault(uiName);
 
     /// <summary>True when the named panel exists and is visible (for example <see cref="UiNames.PassiveTree"/>).</summary>
-    public bool IsOpen(string uiName) => Ui.TryGetValue(uiName, out var element) && element.IsVisible;
+    public bool IsOpen(string uiName) => Ui.TryGetValue(uiName, out var element) && element.IsVisible &&
+        // The chat element stays visible; the game sets this flag while the chat box has focus (from GameHelper2).
+        (uiName != UiNames.Chat || (element.Flags & 0x40000) != 0);
 
     /// <summary>
     /// Projects a world position (entity Position / GroundPosition) to overlay pixels; null when there is no camera or the

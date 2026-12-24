@@ -2,7 +2,7 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-24. Based on GitHub commit `7f0134e`.
+Last updated: 2026-12-24. Based on GitHub commit `c468488`.
 
 ## Last finished changes
 
@@ -68,9 +68,26 @@ file: write our own code from their behavior, and do not copy their code or data
 - Open: Azmerian Spirit labels wait for their paths from `data/AreaMap.log`.
 - Not in step 1: hidden-monster state, special-mod icons, hiding a game icon the game itself has hidden, and the small
   minimap.
-- Step 2: tile names (`TileStructure.TgtFilePtr`), named targets and paths on the large map and in the world. Optionally
-  read a `data/targets.json` in Radar's format that the owner supplies (never committed or zipped); otherwise name
-  targets automatically, with a menu to pick them.
+- Step 2, delivered in `Poe2Overlay-areamap-step2.zip`: routes to exits and named places on the large map and
+  optionally in the world (`plugins/AreaMap/Paths.cs`, `AreaMap.cs`), with "Lines to zone transitions" and a place
+  picker. In-game check pending. Not done: automatic naming of places without `data/targets.json`.
+- Owner (2026-12-24): the drawings look accurate. New to-do items are at the top of `docs/later.md`.
+
+- Owner confirmed step 2 works. Delivered after it in `Poe2Overlay-flask-colors.zip` (in-game check pending): a colour
+  per route; new `plugins/AutoFlask/` (own code, from ReAgent's behaviour; ReAgent has no license file);
+  `TryPluginAction` now requires the game to be focused (this completes the mandatory focus item); `Poe2Overlay.slnx`,
+  `README.md`.
+- Owner confirmed Auto flask works; "paused: chat open" showed with chat closed.
+- Delivered in `Poe2Overlay-flask-queue.zip` (in-game check pending): chat open now read from element flag 0x40000
+  (`IngameStateReader.cs`, fixes all `IsOpen(Chat)` users); "Queue recovery" and charge cost with modifiers
+  (`AutoFlask.cs`); `LifePerUse`/`ManaPerUse` in `RePoEData.cs`; `README.md`, `docs/later.md`.
+- Unchecked assumptions: queued uses show as flask effects with time left; RePoE flask duration is in tenths of a
+  second; charge cost from the game is before modifiers; item quality is not included.
+
+- Flask amounts verified (2026-12-24): mana 226 is right (belt: 37% increased mana recovery from Flasks). The log showed
+  queued uses as separate effects (the newest runs, older ones pause), and no plugin use queued past the maximum.
+  Delivered in `Poe2Overlay-flask-clean.zip`: override settings and `AutoFlask.log` removed; the queue now counts only
+  the game's effects (one press at 04:23:17 did nothing in game but was counted before).
 
 ## Next steps
 

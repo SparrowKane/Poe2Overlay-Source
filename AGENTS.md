@@ -97,6 +97,8 @@ New ideas the owner wants to keep for later go under "Ideas" in that file.
   to, or otherwise act on, the game (see `docs/later.md`). Every such interaction, memory writes by plugins included,
   goes through that sender and counts towards its limit. The owner's own key presses and mouse clicks count too.
 - `Poe2Overlay` is the root folder.
+- The repository is public only until the program is finished; then it and its files will not be public.
+  `data/targets.json` is in it for reference only for now.
 - Do not remove write access from the program.
 - Ignore account ban risks. Assume all work is done on throwaway accounts.
 

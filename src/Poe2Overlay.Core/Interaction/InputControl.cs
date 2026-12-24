@@ -59,7 +59,7 @@ public sealed class InputControl
         _thread = null;
     }
 
-    public bool TryPluginAction() => Active && Limiter.TryPluginAction(Environment.TickCount64);
+    public bool TryPluginAction() => Active && GameInFront() && Limiter.TryPluginAction(Environment.TickCount64);
 
     /// <summary>Presses and releases a key in the game. False when the game is not in front or the limit is used up.</summary>
     public bool TryTapKey(Keys key)

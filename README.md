@@ -65,6 +65,10 @@ spirits are recorded in
 `data/AreaMap.log`. Ordinary chests are off by
 default. Turn Map overlay off while using it, or walls are drawn twice.
 
+Area map also draws walkable routes on the large map: "Lines to zone transitions" (exits found so far, or named in
+`data/targets.json`) and "Paths to named places", where "Named place" picks one or all. "Also draw paths in the world"
+shows the nearby part on the ground. Each destination has its own line colour, also used for its marker and label. Routes are recalculated as you move; an unreachable place gets no line.
+
 To add a component: write `public sealed class Foo : EntityComponent` in `Entities/Components.cs`. `plugins/MonsterOverlay` is the example.
 
 `Entity.IsKnownFriendly` marks entities on the `KnownFriendlies` list (`Entities/KnownFriendlies.cs`), currently the
@@ -166,7 +170,18 @@ The write is refused unless both lookups agree, the whole range is committed and
 accepts the current value. The `WriteResult` says which check failed. No check can guarantee the game will not crash.
 Changes are to the client's copy only, so values the server owns are not changed on the server.
 
+## Auto flask
+`plugins/AutoFlask` ("Auto flask", off until enabled) presses the life or mana flask key when that pool, not counting
+reserved, drops below the set percentage. It waits while the flask's effect is running or charges are short. With "Queue recovery" on, it uses the flask again
+after the least time between uses, as long as the recovery still waiting plus one more use fits in the pool. Amount and
+duration are worked out from RePoE data, the flask's mods and the character's stats (not item quality); the status line
+shows them (the flask's own value, and with the character's bonuses if that differs). It pauses
+in towns, hideouts, when dead and (optionally) while chat is open. The status line says why nothing is happening.
+Set the keys to match the game (default 1 and 2). It needs the Input Limiter plugin.
+
 ## Input Limiter
+
+No plugin key press, click or memory write happens unless the game is the focused window.
 
 Every interaction with the game goes through one sender in Core (`InputControl`): plugin key presses and clicks,
 plugin memory writes, and, for counting, your own key presses, mouse clicks and wheel notches (also from

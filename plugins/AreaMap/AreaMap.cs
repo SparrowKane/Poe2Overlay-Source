@@ -29,6 +29,14 @@ public sealed class AreaMapSettings : ISettings
     [Menu("Show other game icons", "Anything else the game has a map icon for")]
     public ToggleNode ShowOther { get; set; } = new(true);
     public ToggleNode ShowLabels { get; set; } = new(true);
+    [Menu("Lines to zone transitions", "A walkable route to each exit found so far or named in data/targets.json")]
+    public ToggleNode LinesToTransitions { get; set; } = new(true);
+    [Menu("Paths to named places", "Walkable routes to the places in data/targets.json")]
+    public ToggleNode PathsToPlaces { get; set; } = new(true);
+    [Menu("Named place", "Which of this area's places to route to")]
+    public ListNode PlaceToFollow { get; set; } = new(AreaMapPlugin.AllPlaces);
+    [Menu("Also draw paths in the world")]
+    public ToggleNode PathsInWorld { get; set; } = new(false);
     [Menu("Diagnostic log", "Record icon changes, transition destinations and spirits in data/AreaMap.log")]
     public ToggleNode LogIconChanges { get; set; } = new(true);
     [Menu("Scale", "Fine-tune if the walls are slightly too big or small")]
@@ -48,6 +56,106 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
     private const float GoneRange = 60;
 
     public override string PluginName => "Area map";
+
+    public const string AllPlaces = "All";
+    private sealed record Routes(TerrainData Terrain, Vector2[] Goals, Vector2[][] Paths);
+    private static readonly Color[] RouteColors =
+    {
+        Color.FromArgb(90, 255, 140), Color.FromArgb(255, 90, 90), Color.FromArgb(80, 160, 255), Color.FromArgb(255, 225, 60),
+        Color.FromArgb(235, 100, 255), Color.FromArgb(60, 235, 235), Color.FromArgb(255, 150, 40), Color.FromArgb(255, 150, 200),
+    };
+    // Where each route colour was first given out, so a destination keeps its colour until the area changes.
+    private readonly List<Vector2> _coloured = new();
+    private readonly object _colourLock = new();
+
+    private Color RouteColor(Vector2 goal)
+    {
+        lock (_colourLock)
+        {
+            var index = _coloured.FindIndex(g => Vector2.Distance(g, goal) < 50);
+            if (index < 0) { index = _coloured.Count; _coloured.Add(goal); }
+            return RouteColors[index % RouteColors.Length];
+        }
+    }
+    private readonly PathFinder _finder = new(); // its buffers serve one search at a time
+    private Task<Routes>? _pathing;              // never dropped while running, because of those buffers
+    private volatile Routes? _routes;            // what Render draws
+    private Vector2 _pathFrom;
+    private Vector2[] _pathGoals = Array.Empty<Vector2>();
+    private TerrainData? _pathTerrain;
+    private long _nextPath;
+
+    private void UpdatePaths()
+    {
+        if (_pathing is { IsCompleted: true } done)
+        {
+            _pathing = null;
+            _routes = done.GetAwaiter().GetResult();
+        }
+        var terrain = GameController.Terrain;
+        if (terrain is null || GameController.Player is not { Pos: { } pos }) { _routes = null; return; }
+
+        var places = _targets.Select(t => t.Name).Distinct().Order().Prepend(AllPlaces).ToList();
+        var list = Settings.PlaceToFollow;
+        if (!list.Values.SequenceEqual(places)) list.Values = places;
+        var picked = places.IndexOf(list.Value) > 0 ? list.Value : null; // a place not in this area means all
+
+        var toPlaces = Settings.PathsToPlaces.Value;
+        var goals = _markers.Where(m => m.Sort switch
+        {
+            Sort.Exit => Settings.LinesToTransitions.Value || toPlaces && picked is not null && TargetNear(m.Grid) == picked,
+            // A named place that is a zone transition has no exit entity until it is in range.
+            Sort.Target => toPlaces && (picked is null || TargetNear(m.Grid) == picked),
+            _ => false,
+        }).Select(m => m.Grid).ToArray();
+
+        if (goals.Length == 0) { _routes = null; _pathGoals = goals; return; }
+        var me = TerrainData.ToGrid(pos);
+        var now = Environment.TickCount64;
+        if (_pathing is not null || now < _nextPath) return;
+        if (ReferenceEquals(terrain, _pathTerrain) && Vector2.Distance(me, _pathFrom) < 10 && goals.SequenceEqual(_pathGoals)) return;
+
+        _nextPath = now + 500;
+        _pathTerrain = terrain;
+        _pathFrom = me;
+        _pathGoals = goals;
+        _pathing = Task.Run(() => new Routes(terrain, goals, _finder.Find(terrain, me, goals)));
+    }
+
+    // Each route from the point nearest the player onwards, so the part already walked is not drawn.
+    private void DrawRoutes(Vector2 me, Action<Vector2, Vector2, Color> segment)
+    {
+        if (_routes is not { } routes || !ReferenceEquals(routes.Terrain, GameController.Terrain)) return;
+        for (var route = 0; route < routes.Paths.Length; route++)
+        {
+            var path = routes.Paths[route];
+            if (path.Length == 0) continue;
+            var color = RouteColor(routes.Goals[route]);
+            var nearest = 0;
+            for (var i = 1; i < path.Length; i++)
+                if (Vector2.DistanceSquared(path[i], me) < Vector2.DistanceSquared(path[nearest], me)) nearest = i;
+            var from = me;
+            for (var i = nearest + 1; i < path.Length; i++)
+            {
+                segment(from, path[i], color);
+                from = path[i];
+            }
+        }
+    }
+
+    private void DrawWorldRoutes(Vector2 me)
+    {
+        if (!Settings.PathsInWorld.Value || GameController.Terrain is not { } terrain) return;
+        var thickness = 3 * HudScale.Ratio(GameController.ScreenSize).Y;
+        Vector2? ToScreen(Vector2 g) => GameController.WorldToScreen(
+            new Vector3(g.X * TerrainData.WorldToGrid, g.Y * TerrainData.WorldToGrid, terrain.HeightAt((int)g.X, (int)g.Y)));
+        DrawRoutes(me, (a, b, color) =>
+        {
+            // Far points can project onto the screen wrongly.
+            if (Vector2.Distance(b, me) <= SeenRange && ToScreen(a) is { } from && ToScreen(b) is { } to)
+                Graphics.DrawLine(from, to, thickness, color);
+        });
+    }
 
     private enum Sort { Player, Npc, Chest, Shrine, Exit, Checkpoint, Target, Other }
     private readonly record struct Marker(Sort Sort, Vector2 Grid, float Height, Rarity Rarity, string Label,
@@ -134,6 +242,9 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         _targets = Array.Empty<(Vector2, string)>();
         _findingTargets = null;
         _spirits.Clear();
+        _routes = null;
+        _pathTerrain = null;
+        lock (_colourLock) _coloured.Clear();
         _markers = Array.Empty<Marker>();
         _nextScan = 0;
     }
@@ -169,6 +280,7 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         UpdateWalls();
         UpdateTargets();
         UpdateMarkers();
+        UpdatePaths();
     }
 
     private void UpdateMarkers()
@@ -371,10 +483,12 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         var map = GameController.LargeMap;
         var walls = _walls;
         var ui = GameController.IngameState;
-        if (map is null || ui is null || GameController.Player is not { Pos: { } pos } player ||
+        if (ui is null || GameController.Player is not { Pos: { } pos } player ||
             ui.IsOpen(UiNames.WorldMap) || ui.IsOpen(UiNames.WorldTravelMap) || ui.IsOpen(UiNames.PassiveTree) || ui.IsOpen(UiNames.AtlasSkills)) return;
 
         var me = TerrainData.ToGrid(pos);
+        DrawWorldRoutes(me);
+        if (map is null) return;
         var hasHeights = GameController.Terrain?.Heights is not null;
         var myHeight = player.GroundPos?.Z ?? 0;
         var scale = map.CellScale(Settings.Scale.Value);
@@ -395,6 +509,16 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
                 var to = ToScreen(b.Grid, b.Height);
                 if (OnScreen(from) || OnScreen(to)) Graphics.DrawLine(from, to, thickness, color);
             }
+        }
+
+        if (GameController.Terrain is { } ground)
+        {
+            DrawRoutes(me, (a, b, color) =>
+            {
+                var from = ToScreen(a, ground.HeightAt((int)a.X, (int)a.Y));
+                var to = ToScreen(b, ground.HeightAt((int)b.X, (int)b.Y));
+                if (OnScreen(from) || OnScreen(to)) Graphics.DrawLine(from, to, 2 * size, color);
+            });
         }
 
         foreach (var marker in _markers)
@@ -457,6 +581,10 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
             },
             _ => Color.FromArgb(200, 200, 200),
         };
+        // A destination with a route is drawn in that route's colour.
+        if (m.Sort is Sort.Exit or Sort.Target && _routes is { } routed)
+            for (var i = 0; i < routed.Goals.Length; i++)
+                if (routed.Paths[i].Length > 0 && Vector2.Distance(routed.Goals[i], m.Grid) < 1) color = RouteColor(routed.Goals[i]);
         if (shape && m.Sort == Sort.Checkpoint)
         {
             // A diamond: blue once activated, grey before.

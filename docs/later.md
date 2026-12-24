@@ -3,6 +3,9 @@
 Things the owner has mentioned returning to (see `AGENTS.md`).
 
 - Always at the top of the list: general performance, compatibility, functionality and bug fixes.
+- Toggle for other players on the area map. "Show players" exists in Area map, but cannot hide the game's own icons.
+- Warn about monsters and bosses with dangerous on-death effects, and consider other boss fight aids.
+- Check for, or add, access to the character stash and the guild stash (no stash code found on 2026-12-24).
 - Porting or adapting ExileCore2 plugins, as well as GameHelper2 ones, into new hybrid plugins for this project.
 - In-game checks below are skipped for now (owner, 2026-12-24).
 - The performance log (`LogSpikes` in the Host's `Program.cs`) is wanted at least temporarily.
@@ -13,7 +16,7 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 - Input Limiter in game: the settings page says it is counting input and watching the game log; the kick line is in the PoE2 `logs/Client.txt` (seen so far only in PoE1 reports); after a real kick, the warning counts look right.
 - Remind the owner to send `data/performance.log` after some play time, to check for `Entity buff log Tick` entries.
 - Plugin candidates suggested after the map plugin, not yet approved: NinjaPricer with Loot highlighter; HealthBars
-  against Monster overlay; a small flask automation (ideas from ReAgent); PickIt (the sender cannot move the mouse).
+  against Monster overlay; PickIt (the sender cannot move the mouse).
 
 - Look into adding controller support (owner, 2026-12-24). The controller layout puts some panels elsewhere in the UI.
 
