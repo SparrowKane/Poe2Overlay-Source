@@ -179,6 +179,12 @@ shows them (the flask's own value, and with the character's bonuses if that diff
 in towns, hideouts, when dead and (optionally) while chat is open. The status line says why nothing is happening.
 Set the keys to match the game (default 1 and 2). It needs the Input Limiter plugin.
 
+## Threat warnings
+`plugins/ThreatWarnings` circles and labels nearby enemy monsters with dangerous modifiers (on death, volatiles,
+beacons, storms and the like) and hazard objects, and keeps a warning for 4 seconds where a monster with a death effect
+died. Circle size is a setting, not the effect's real size. It only reads and draws. A temporary diagnostic log,
+`data/ThreatWarnings.log`, lists effect objects and rare monster modifiers. Own rules; ideas from ThreatSense.
+
 ## Input Limiter
 
 No plugin key press, click or memory write happens unless the game is the focused window.

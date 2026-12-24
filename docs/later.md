@@ -3,9 +3,9 @@
 Things the owner has mentioned returning to (see `AGENTS.md`).
 
 - Always at the top of the list: general performance, compatibility, functionality and bug fixes.
-- Toggle for other players on the area map. "Show players" exists in Area map, but cannot hide the game's own icons.
-- Warn about monsters and bosses with dangerous on-death effects, and consider other boss fight aids.
-- Check for, or add, access to the character stash and the guild stash (no stash code found on 2026-12-24).
+- Threat warnings: ask for `data/ThreatWarnings.log`, tune the rules, add boss aids, then remove the log.
+- Check for, or add, access to the character stash and the guild stash (no stash code found on 2026-12-24). StashProbe log received (see `docs/handoff.md`); remove
+  `plugins/StashProbe` once the stash questions are answered.
 - Porting or adapting ExileCore2 plugins, as well as GameHelper2 ones, into new hybrid plugins for this project.
 - In-game checks below are skipped for now (owner, 2026-12-24).
 - The performance log (`LogSpikes` in the Host's `Program.cs`) is wanted at least temporarily.
