@@ -20,8 +20,9 @@ Follow these in every session, with any AI assistant or helper.
 - Send changed and new files as a zip that keeps their paths from the project root, so it can be
   extracted over the local copy. Include only those files.
 - Do not push to GitHub. The owner updates the local copy and uploads it manually.
-- The GitHub copy can be behind the local one. Before editing, read `docs/handoff.md` and ask which of
-  its changes have been applied locally but not uploaded, so that newer work is not overwritten.
+- The GitHub copy is up to date with the owner's local source. The only exceptions are build output, files that appear
+  only after building or running the project, and possibly files produced by the scripts in `scripts/` (see "Files
+  from the built copy"). If the owner says otherwise, ask for the newer files before editing them.
 - A zip cannot remove files. When a change deletes, renames or moves a file, list in the chat reply which
   old files to delete.
 - Mention deleting files or rebuilding only when files actually need to be deleted or the program needs
@@ -51,6 +52,13 @@ relying on it, whenever the task needs it:
   `EntityOverlay.diagnostics.txt` and the `BuffList.*.txt` files.
 - Settings and saved state in `data/`: `settings/`, `plugin-storage/`, `BuffList.json`.
 - Downloaded data: `data/repoe/`.
+
+Files that the scripts in `scripts/` create or update may also be missing or out of date on GitHub:
+
+- `update-repoe.ps1`: the JSON files in `data/repoe/`.
+- `update-dat-schema.ps1`: `data/schema/_Core.gql`.
+- `compare-offsets.ps1`: `docs/offset-diff.txt`.
+- `update-all.ps1`: everything above, plus whatever any newly added script writes.
 
 ## Plugins that write memory
 

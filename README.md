@@ -284,14 +284,15 @@ also asks desktop apps to go through their own server; this plugin calls it dire
 
 ## Perfect rolls
 
-`plugins/PerfectRolls` ("Perfect rolls", off until enabled) draws a gold frame and corner square on an identified unique
-with best rolls where it is shown in the inventory, equipment or a stash. It only reads. Every explicit roll that can
+`plugins/PerfectRolls` ("Perfect rolls", off until enabled) draws a gold star in the bottom right corner of an identified
+unique with best rolls, sized to the item slots it is in (**Star size (% of a slot)**), where it is shown in the inventory, equipment or a stash. It only reads. Every explicit roll that can
 vary must be at the end of its range that is best for the player, using `data/repoe/mods.json`: the higher value except
 for stats such as costs, charges used, requirements and damage taken (`plugins/PerfectRolls/RollDirection.cs`).
-Implicit mods are not judged. The rolls of each unique judged are written to the console.
+**Show on equipped items** (on by default) turns the star
+on equipped items, flasks and charms included, on or off. Implicit mods are not judged. The rolls of each unique judged are written to the console.
 
 Open the inventory once after starting the Host: the field that links a panel element to its item is found from the
-items you carry, and the plugin's settings show what was found. The temporary **Test frame on uniques** switch frames
+items you carry, and the plugin's settings show what was found. The temporary **Test star on uniques** switch stars
 every identified unique.
 
 ## Window scaling

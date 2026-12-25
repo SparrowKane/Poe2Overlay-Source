@@ -2,17 +2,15 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-25. Delivered as `Poe2Overlay-inventory-frames.zip`.
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-equipped-toggle.zip`. The session stopped here.
 
 ## Start here
 
-1. **First task:** check the new **Perfect rolls** plugin (`-inventory-frames`). Rebuild, delete
-   `plugins/DropAlert/RollDirection.cs` first, enable it, turn on **Test frame on uniques**, open the inventory. Unproven:
-   finding the item field in panel elements, and that side panels hold the item slots. Ask for the settings status line
-   and `[perfectrolls]` console lines if nothing shows.
-2. The owner saw the ground-label test frame (`-frame-test`) but wanted the marker in inventory and stash instead. Lines
-   and remembered labels only apply to watched items; the owner's report of neither is probably **Minimum value** set
-   above the unique's price (not confirmed).
+1. **Next task, chosen by the owner: stash pricing** (see "Next task" below). No code for it has been written yet.
+2. Perfect rolls: new **Show on equipped items** toggle (`-equipped-toggle`), not yet checked in game. To check it, turn
+   on **Test star on uniques** and switch the toggle with the inventory open.
+   Confirmed (owner): star shape, size and position are fine; stash search totals are accurate, including split stacks.
+   Still unconfirmed: whether the right items are judged perfect (the owner has no perfect-roll unique yet).
 3. The owner's built copy `config/offsets.json` (`build-20261224-041714`) is newer than the source copy in
    `gameVersion` only.
 4. The owner's `verify-history.txt`, sent separately (latest run 2026-12-24 20:06, no failures), is newer than the source
@@ -45,7 +43,7 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 - Unique names come from RenderItem art and `data/repoe/uniques.json`; confirmed in game (Dionadair). A unique with no match
   is logged with its art path (`[stashsearch] no unique name`). Test items: Luminous Pace (Straw Sandals), Splinterheart (Recurve Bow), Calgyra's Arc
   (Ornate Buckler), Wings of Caelyn (Rusted Greathelm), Lochtonial Caress (Tempered Mitts) are in tab "4".
-- Totals (**Show totals**): the list with stack counts displays (owner); accuracy against in-game counts not reported.
+- Totals (**Show totals**): counts confirmed accurate (owner), including split stacks; updates after a short delay.
 - Guild scan: about 30 s before, 7.4 to 9.5 s now. Stutter during a scan not reported either way.
 - `invscan` command removed.
 - Tab names are not read. The owner cannot rename tabs for now but can set affinities (Currency, Delirium, Essence,
@@ -57,8 +55,14 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 
 ## Next task
 
-Ask the owner. Ideas are in `docs/later.md` (perfect-roll marker among them). Still open
-for stash search: confirm totals in game.
+**Stash pricing** (owner, 2026-12-25): put poe.ninja values on Stash search results and totals. Exact display is not
+agreed yet, so propose it and ask before building.
+
+- Prices and the rate-limited client are in `plugins/DropAlert/PoeNinja.cs`. Stash search must share those prices and
+  request limits, not run a second client; how to share them is open.
+- Priced so far (see `README.md`): currency and stackables, uniques (estimates when unidentified), uncut gems and
+  Lineage gems. Rare and magic items have no price.
+- Only tabs viewed in game (and guild tabs found by the scan) are known, so any total value covers those only.
 
 ## Earlier state still worth knowing
 

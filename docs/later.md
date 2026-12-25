@@ -4,15 +4,16 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 
 - Always at the top of the list: general performance, compatibility, functionality and bug fixes.
 - Threat warnings: ask for `data/ThreatWarnings.log`, tune the rules, add boss aids, then remove the log.
-- Stash search: confirm the totals in game; check unique item names in game.
+- Stash search: check unique item names in game.
 - Stash tab names (not read yet). The owner cannot rename tabs for now; a distinctive name would help find them in
   memory. Tab affinities can be changed, if useful.
-- Stash pricing is a possible follow-up.
+- Stash pricing: chosen as the next task (2026-12-25), not started. See `docs/handoff.md`.
 - Check whether GGG has added PoE2 stash access to its web API (PoE1 only as of 2026-12-24). The owner's goal is full
   guild stash information, including its total value, without opening each tab. No caching of viewed tabs for now.
 - Drop alert values: first version built (2026-12-25). Still wanted: a baseline compared with the league's overall
   economy, if useful; a minimum is set by hand for now. Values are written like `24ex`, `24c`, `24d` or `24div`.
-- Perfect rolls plugin (built 2026-12-25, awaiting the in-game check): frames uniques with the best rolls in the
+- Perfect rolls plugin (built 2026-12-25; star look and size confirmed; judging awaits a
+  perfect-roll unique, and the equipped toggle a check): stars uniques with the best rolls in the
   inventory and stash. Moved off Drop alert's ground labels at the owner's request.
 - Prices from poe.ninja: check whether this is possible here, as NinjaPricer did for PoE1 on ExileApi. Wanted: the
   Economy data, pages of the form `https://poe.ninja/poe2/economy/<league>/<category>`; league now
@@ -36,7 +37,8 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 
 - Remind the owner: after meeting an Azmerian Spirit, send `data/AreaMap.log` (needed for spirit labels).
 
-- Remove the temporary **Test frame on uniques** switch in Perfect rolls once the marker has been checked in game.
+- Remove the temporary **Test star on uniques** switch in Perfect rolls once the equipped toggle and the
+  perfect-roll judging have been checked in game.
 
 ## Ideas
 
