@@ -249,7 +249,7 @@ with something typed or totals switched on.
 
 ## Drop alert
 
-`plugins/DropAlert` ("Drop alert", off until enabled) labels ground drops by rarity and currency and alerts on them.
+`plugins/DropAlert` ("Drop alert", off until enabled) labels ground drops by rarity, currency and gem category and alerts on them.
 It only reads. Uniques are named from their art (`data/repoe/uniques.json`), so unidentified ones are named too, and
 uniques that share art show both names.
 
@@ -270,12 +270,29 @@ watched (the whole stack counts), and uniques below it are not. A unique with no
 items** always are. An unidentified unique's value is an estimate by name and base type, since its rolls are unknown;
 uniques that share art show a range. Rare and magic items have no price.
 
+Uncut gems (**Show uncut gems**) and Lineage support gems (**Show lineage gems**) are their own categories, apart from
+currency. A Lineage gem is only recognised once it has a price. Other support gems are labelled by their rarity and have
+no price. With **Alert on currency drops** on, currency priced below **Minimum value**
+does not alert; currency without a price still does, and so do **Watched items**.
+
 Prices follow poe.ninja's rules (https://poe.ninja/docs/api): one request at a time at least 5 s apart, no more than 40
 an hour, each category at most hourly, cached on disk with conditional requests, and only while the plugin runs. Set
 **Contact for poe.ninja** to how they can reach you. Every request is logged in `poeninja.log` under
 `data/plugin-storage/`. A refusal (403, 429 or 503) is logged with its headers, message and recent request counts;
 requests then stop (5 minutes, doubling to 4 hours, or longer if the server asks) and are spaced further apart. poe.ninja
 also asks desktop apps to go through their own server; this plugin calls it directly.
+
+## Perfect rolls
+
+`plugins/PerfectRolls` ("Perfect rolls", off until enabled) draws a gold frame and corner square on an identified unique
+with best rolls where it is shown in the inventory, equipment or a stash. It only reads. Every explicit roll that can
+vary must be at the end of its range that is best for the player, using `data/repoe/mods.json`: the higher value except
+for stats such as costs, charges used, requirements and damage taken (`plugins/PerfectRolls/RollDirection.cs`).
+Implicit mods are not judged. The rolls of each unique judged are written to the console.
+
+Open the inventory once after starting the Host: the field that links a panel element to its item is found from the
+items you carry, and the plugin's settings show what was found. The temporary **Test frame on uniques** switch frames
+every identified unique.
 
 ## Window scaling
 

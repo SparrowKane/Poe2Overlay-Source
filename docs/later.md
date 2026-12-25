@@ -12,9 +12,8 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
   guild stash information, including its total value, without opening each tab. No caching of viewed tabs for now.
 - Drop alert values: first version built (2026-12-25). Still wanted: a baseline compared with the league's overall
   economy, if useful; a minimum is set by hand for now. Values are written like `24ex`, `24c`, `24d` or `24div`.
-- Drop alert: mark a unique whose prefix and suffix rolls are all at their highest value (for example a special border
-  or a small corner icon). Needs the rolled values and ranges from the item's mods; unidentified items cannot be judged.
-  poe.ninja's explicit modifier text also shows ranges, which differ by base type.
+- Perfect rolls plugin (built 2026-12-25, awaiting the in-game check): frames uniques with the best rolls in the
+  inventory and stash. Moved off Drop alert's ground labels at the owner's request.
 - Prices from poe.ninja: check whether this is possible here, as NinjaPricer did for PoE1 on ExileApi. Wanted: the
   Economy data, pages of the form `https://poe.ninja/poe2/economy/<league>/<category>`; league now
   `conquerorsofwraeclast`; categories such as `currency`, `fragments`, `essences`, `idols`.
@@ -37,6 +36,8 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 
 - Remind the owner: after meeting an Azmerian Spirit, send `data/AreaMap.log` (needed for spirit labels).
 
+- Remove the temporary **Test frame on uniques** switch in Perfect rolls once the marker has been checked in game.
+
 ## Ideas
 
 The owner's ideas, not yet implemented. Do not start one until the owner asks.
@@ -50,3 +51,6 @@ The owner's ideas, not yet implemented. Do not start one until the owner asks.
   files (JSON) from `Documents\My Games\Path of Exile 2\BuildPlanner`, and both sites offer them. The game already
   shows passive hints from these, so check what it covers first. Item scoring depends on how much item detail the
   build data holds.
+- **Damage conversion in item comparisons** (only if build item comparison is ever started): work out whether converting
+  damage taken, such as physical to fire, cold or lightning, gives more or less effective health for the character.
+  Usually better, but not with high armour or physical damage reduction and low resistances.

@@ -46,7 +46,13 @@ public sealed record RePoEMod(
     string Domain,
     string GenerationType,
     int RequiredLevel,
-    IReadOnlyList<string> Stats);
+    IReadOnlyList<string> Stats)
+{
+    /// <summary>Each stat's roll range, in the same order as a live mod's values.</summary>
+    public IReadOnlyList<RePoERoll> Rolls { get; init; } = Array.Empty<RePoERoll>();
+}
+
+public sealed record RePoERoll(int Min, int Max);
 
 public sealed record RePoEStat(
     string Id,
@@ -336,6 +342,7 @@ public static class RePoEData
                 var el = prop.Value;
                 if (el.ValueKind != JsonValueKind.Object) continue;
                 var statIds = new List<string>();
+                var rolls = new List<RePoERoll>();
                 if (el.TryGetProperty("stats", out var statsArr) && statsArr.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var s in statsArr.EnumerateArray())
@@ -344,6 +351,7 @@ public static class RePoEData
                         {
                             var sid = GetString(s, "id");
                             if (sid.Length > 0) statIds.Add(sid);
+                            if (sid.Length > 0) rolls.Add(new RePoERoll(GetInt(s, "min"), GetInt(s, "max")));
                         }
                         else if (s.ValueKind == JsonValueKind.String && s.GetString() is { Length: > 0 } str)
                         {
@@ -358,7 +366,7 @@ public static class RePoEData
                     Domain: GetString(el, "domain"),
                     GenerationType: GetString(el, "generation_type"),
                     RequiredLevel: GetInt(el, "required_level"),
-                    Stats: statIds);
+                    Stats: statIds) { Rolls = rolls };
             }
 
             _mods = dict;

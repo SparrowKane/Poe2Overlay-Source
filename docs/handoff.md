@@ -2,27 +2,31 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-24. Delivered as `Poe2Overlay-drop-prices.zip`.
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-inventory-frames.zip`.
 
 ## Start here
 
-1. **First task:** check Drop alert's position memory in game (below).
-2. The owner applied `-drop-alert`. The owner supplied a zip of the local source on 2026-12-24 with `-scan-speed`, `-stash-labels` and `-unique-names`
-   present. GitHub may still be behind; check before changing code.
+1. **First task:** check the new **Perfect rolls** plugin (`-inventory-frames`). Rebuild, delete
+   `plugins/DropAlert/RollDirection.cs` first, enable it, turn on **Test frame on uniques**, open the inventory. Unproven:
+   finding the item field in panel elements, and that side panels hold the item slots. Ask for the settings status line
+   and `[perfectrolls]` console lines if nothing shows.
+2. The owner saw the ground-label test frame (`-frame-test`) but wanted the marker in inventory and stash instead. Lines
+   and remembered labels only apply to watched items; the owner's report of neither is probably **Minimum value** set
+   above the unique's price (not confirmed).
 3. The owner's built copy `config/offsets.json` (`build-20261224-041714`) is newer than the source copy in
    `gameVersion` only.
+4. The owner's `verify-history.txt`, sent separately (latest run 2026-12-24 20:06, no failures), is newer than the source
+   copy's.
+5. Owner's rule for perfect rolls: whatever is best for the player (most benefit, least detriment). Niche builds that
+   want the opposite are left for now. The owner agreed to keep conversions, life costs and trap duration as higher is
+   better.
 
-## First task: check Drop alert prices in game
+## Drop alert: checked in game
 
-Confirmed in game (owner): unique names, lines, remembered labels and clearing on pickup. Not yet reported: a non-unique
-in **Watched items**, **Watch all uniques** off, and all of the new poe.ninja prices (`plugins/DropAlert/PoeNinja.cs`).
-
-- Open Drop alert's settings: the status line should show the league and priced counts after a few minutes.
-- Drop currency and a unique: values in brackets. Set **Minimum value** above and below them.
-- If anything is wrong, ask for `data/plugin-storage/Drop alert/poeninja.log` (or the folder it is in).
-
-Data format checked against the owner's `leagues`, `Currency` and `UniqueWeapons` responses of 2026-12-25; the other
-categories are assumed to match. Runeforged and Runemastered bases have their own prices.
+Confirmed (owner): unique names, lines, remembered labels, clearing on pickup, values on currency, uniques, uncut gems
+and Lineage gems, watched non-unique items with **Watch all uniques** off, and no currency alert below **Minimum value**.
+All 42 names in the owner's `UncutGems` price file match the game data. Ordinary support gems (such as Armour Explosion)
+have no price and are shown by rarity; the owner assumes they cannot be traded, so no change is wanted.
 
 ## Where things stand
 
@@ -41,7 +45,7 @@ categories are assumed to match. Runeforged and Runemastered bases have their ow
 - Unique names come from RenderItem art and `data/repoe/uniques.json`; confirmed in game (Dionadair). A unique with no match
   is logged with its art path (`[stashsearch] no unique name`). Test items: Luminous Pace (Straw Sandals), Splinterheart (Recurve Bow), Calgyra's Arc
   (Ornate Buckler), Wings of Caelyn (Rusted Greathelm), Lochtonial Caress (Tempered Mitts) are in tab "4".
-- Totals (**Show totals**): delivered, not yet confirmed against in-game stack counts.
+- Totals (**Show totals**): the list with stack counts displays (owner); accuracy against in-game counts not reported.
 - Guild scan: about 30 s before, 7.4 to 9.5 s now. Stutter during a scan not reported either way.
 - `invscan` command removed.
 - Tab names are not read. The owner cannot rename tabs for now but can set affinities (Currency, Delirium, Essence,
@@ -53,7 +57,7 @@ categories are assumed to match. Runeforged and Runemastered bases have their ow
 
 ## Next task
 
-The price checks above, then ask the owner. Ideas are in `docs/later.md` (perfect-roll marker among them). Still open
+Ask the owner. Ideas are in `docs/later.md` (perfect-roll marker among them). Still open
 for stash search: confirm totals in game.
 
 ## Earlier state still worth knowing

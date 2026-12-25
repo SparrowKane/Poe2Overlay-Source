@@ -13,6 +13,10 @@ public sealed class DropAlertSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(false);
     public ToggleNode ShowCurrency { get; set; } = new(true);
+    [Menu("Show uncut gems", "Uncut skill, support and spirit gems")]
+    public ToggleNode ShowUncutGems { get; set; } = new(true);
+    [Menu("Show lineage gems", "Lineage support gems, known by their poe.ninja price")]
+    public ToggleNode ShowLineageGems { get; set; } = new(true);
     public ToggleNode ShowUnique { get; set; } = new(true);
     public ToggleNode ShowRare { get; set; } = new(true);
     public ToggleNode ShowMagic { get; set; } = new(false);
@@ -45,7 +49,7 @@ public sealed class DropAlertSettings : ISettings
     public RangeNode<int> MaxDistance { get; set; } = new(2000, 100, 6000);
     [Menu("Alert on unique drops", "Log and optionally beep when a unique world item appears")]
     public ToggleNode AlertUnique { get; set; } = new(true);
-    [Menu("Alert on currency drops", "Log and optionally beep when a currency world item appears")]
+    [Menu("Alert on currency drops", "Log and optionally beep when a currency world item appears, unless priced below Minimum value")]
     public ToggleNode AlertCurrency { get; set; } = new(false);
     [Menu("Alert sound", "Play a beep via PluginNotifier when a drop alert triggers")]
     public ToggleNode AlertSound { get; set; } = new(true);
@@ -65,6 +69,8 @@ public sealed class DropAlertPlugin : BaseSettingsPlugin<DropAlertSettings>
     private const float DirectionReach = 1000f;
     // The same item within this distance of a remembered one is that drop under a new entity id.
     private const float SameDropDistance = 5f;
+
+    private enum GemKind { None, Uncut, Lineage }
 
     private sealed record Remembered(ItemLabel Label, ItemFacts Facts);
 
@@ -155,21 +161,25 @@ public sealed class DropAlertPlugin : BaseSettingsPlugin<DropAlertSettings>
 
             var stack = item.GetComponent<Stack>()?.Size ?? 0;
             var baseName = name;
+            // Gems with their own poe.ninja categories. Lineage supports are the only support gems with a price.
+            var gem = itemClass.StartsWith("Uncut", StringComparison.OrdinalIgnoreCase) ? GemKind.Uncut
+                : itemClass == "Support Skill Gem" && prices.Items.ContainsKey(baseName) ? GemKind.Lineage
+                : GemKind.None;
             if (unique.Length > 0) name = $"{unique}, {name}";
 
             var facts = new ItemFacts(name, baseName, unique, stack, isUnique);
-            var (isListed, isWatched, worth) = Judge(facts, watched, prices, minimum);
+            var (isListed, isWatched, worth, belowMinimum) = Judge(facts, watched, prices, minimum);
             var valueText = worth.Length > 0 && Settings.ShowValue.Value ? $" [{worth}]" : "";
 
             // Watched items are shown at any distance, whatever the rarity switches say.
-            if (!isWatched && (dist > maxDistance || !Wanted(rarity, isCurrency))) continue;
+            if (!isWatched && (dist > maxDistance || !Wanted(rarity, isCurrency, gem))) continue;
 
             var text = stack > 1 ? $"{name} x{stack}" : name;
             if (Settings.ShowDropLevel.Value && baseComp?.RePoEItem is { DropLevel: > 0 } info)
                 text += $" (lvl {info.DropLevel})";
 
-            var color = ColorFor(rarity, isCurrency);
-            var important = isWatched || rarity == Rarity.Unique || isCurrency;
+            var color = ColorFor(rarity, isCurrency, gem);
+            var important = isWatched || rarity == Rarity.Unique || isCurrency || gem != GemKind.None;
             var label = new ItemLabel(pos, text, color, important, isWatched && Settings.LineToWatched.Value, valueText);
             next.Add(Settings.ShowDistance.Value ? label with { Text = $"{text} ({dist:0})" } : label);
 
@@ -197,11 +207,11 @@ public sealed class DropAlertPlugin : BaseSettingsPlugin<DropAlertSettings>
                 waiting = Environment.TickCount64 - since < ArtWaitMs;
             }
 
-            if (!waiting && ShouldAlert(entity.Id, rarity, isCurrency, isListed, isWatched, isWatched && !isUnique && minimum is not null))
+            if (!waiting && ShouldAlert(entity.Id, rarity, isCurrency && !belowMinimum, isListed, isWatched, isWatched && !isUnique && minimum is not null))
             {
                 if (isUnique && unique.Length == 0)
                     GameController.Log($"[dropalert] no unique name for {name}, art {art}");
-                Notifier?.Log(PluginName, $"{(rarity == Rarity.Unique ? "Unique" : isListed ? "Watched item" : isCurrency ? "Currency" : "Valuable item")} drop: {name}{(stack > 1 ? $" x{stack}" : "")}{valueText}");
+                Notifier?.Log(PluginName, $"{(rarity == Rarity.Unique ? "Unique" : isListed ? "Watched item" : gem == GemKind.Uncut ? "Uncut gem" : gem == GemKind.Lineage ? "Lineage gem" : isCurrency ? "Currency" : "Valuable item")} drop: {name}{(stack > 1 ? $" x{stack}" : "")}{valueText}");
                 if (Settings.AlertSound.Value)
                     Notifier?.TryBeep(rarity == Rarity.Unique ? 1046 : 784, 140, 800);
             }
@@ -226,7 +236,7 @@ public sealed class DropAlertPlugin : BaseSettingsPlugin<DropAlertSettings>
         {
             if (seen.Contains(id)) continue;
             var dist = Flat(memory.Label.WorldPos, playerPos);
-            var (_, stillWatched, worth) = Judge(memory.Facts, watched, prices, minimum);
+            var (_, stillWatched, worth, _) = Judge(memory.Facts, watched, prices, minimum);
             if (dist < Settings.ForgetDistance.Value || !stillWatched)
             {
                 _remembered.Remove(id);
@@ -243,10 +253,11 @@ public sealed class DropAlertPlugin : BaseSettingsPlugin<DropAlertSettings>
         }
     }
 
-    // Whether an item is on the owner's list, whether it is watched, and its value as text (empty when unknown).
+    // Whether an item is on the owner's list, whether it is watched, its value as text (empty when unknown), and whether
+    // it is priced under the minimum, which silences the currency alert.
     // Listed items are always watched. With a minimum, priced items are watched by value alone, except that uniques
     // still need Watch all uniques. A unique without a price is watched like any unique, so it is not missed.
-    private (bool Listed, bool Watched, string Value) Judge(ItemFacts item, string[] watched, PriceBook prices, double? minimum)
+    private (bool Listed, bool Watched, string Value, bool BelowMinimum) Judge(ItemFacts item, string[] watched, PriceBook prices, double? minimum)
     {
         var found = new List<double>();
         if (item.IsUnique)
@@ -267,7 +278,7 @@ public sealed class DropAlertPlugin : BaseSettingsPlugin<DropAlertSettings>
         var asUnique = item.IsUnique && enough
             && (Settings.WatchAllUniques.Value || (item.Unique.Length == 0 && watched.Length > 0));
         var byValue = !item.IsUnique && minimum is not null && found.Count > 0 && found.Max() >= minimum;
-        return (listed, listed || asUnique || byValue, text);
+        return (listed, listed || asUnique || byValue, text, !enough);
     }
 
     private static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.X, a.Y), new Vector2(b.X, b.Y));
@@ -329,7 +340,10 @@ public sealed class DropAlertPlugin : BaseSettingsPlugin<DropAlertSettings>
         return Vector2.Clamp(start + direction * MathF.Max(0f, reach), low, high);
     }
 
-    private bool Wanted(Rarity rarity, bool isCurrency) => isCurrency
+    private bool Wanted(Rarity rarity, bool isCurrency, GemKind gem) => gem == GemKind.Uncut
+        ? Settings.ShowUncutGems.Value
+        : gem == GemKind.Lineage ? Settings.ShowLineageGems.Value
+        : isCurrency
         ? Settings.ShowCurrency.Value
         : rarity switch
         {
@@ -347,8 +361,9 @@ public sealed class DropAlertPlugin : BaseSettingsPlugin<DropAlertSettings>
         return trigger && _alertedIds.Add(entityId);
     }
 
-    private static Color ColorFor(Rarity rarity, bool isCurrency)
+    private static Color ColorFor(Rarity rarity, bool isCurrency, GemKind gem)
     {
+        if (gem != GemKind.None) return Color.FromArgb(255, 120, 230, 120);
         if (rarity == Rarity.Unique) return Color.FromArgb(255, 255, 150, 50);
         if (isCurrency) return Color.FromArgb(255, 90, 235, 220);
         return rarity switch
