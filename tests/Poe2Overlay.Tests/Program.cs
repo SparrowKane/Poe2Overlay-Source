@@ -618,6 +618,11 @@ using (var self = OperatingSystem.IsWindows() ? GameProcess.Attach(System.Diagno
 
 Console.WriteLine("=== Input limiter ===");
 {
+    var mousePath = new MousePath(new(0, 0), new(400, 300), new Random(1));
+    Check("A mouse path starts and ends where asked", mousePath.At(0) == new System.Numerics.Vector2(0, 0)
+        && System.Numerics.Vector2.Distance(mousePath.At(1), new(400, 300)) < 0.01f);
+    Check("A longer mouse path takes longer", mousePath.DurationMs > new MousePath(new(0, 0), new(40, 30), new Random(1)).DurationMs);
+
     var limiter = new ActionLimiter();
     var plugins = Enumerable.Range(0, 20).Count(_ => limiter.TryPluginAction(1000));
     Check("Plugins leave the reserve free", plugins == 8);

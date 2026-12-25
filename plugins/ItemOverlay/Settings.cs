@@ -76,6 +76,8 @@ public sealed class StashSettings
 {
     [Menu("Price boxes", "A bar with the value on each priced item in the panel on the left")]
     public ToggleNode PriceBoxes { get; set; } = new(true);
+    [Menu("Price boxes in quad tabs", "Off: no price boxes on quad tab items, which are too small to read them")]
+    public ToggleNode QuadTabBoxes { get; set; } = new(false);
     [Menu("Value panel", "Total and most valuable items of what the left panel shows")]
     public ToggleNode ValuePanel { get; set; } = new(true);
     [Menu("Top items listed")]

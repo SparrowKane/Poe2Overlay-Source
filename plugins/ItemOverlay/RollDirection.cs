@@ -46,9 +46,7 @@ internal static class RollDirection
         "ignites_and_chill_apply_elemental_resistance_+",
     };
 
-    /// <summary>The best value of a stat that can roll from <paramref name="low"/> to <paramref name="high"/>.</summary>
-    public static int Best(string stat, int low, int high) => LowerIsBetter.Contains(stat) ? low : high;
-
+    /// <summary>Whether a value is at the best end of a range from <paramref name="low"/> to <paramref name="high"/>.</summary>
     public static bool IsBest(string stat, int value, int low, int high) =>
         LowerIsBetter.Contains(stat) ? value <= low : value >= high;
 

@@ -398,7 +398,7 @@ public sealed class OverlayMenu
             ImGui.TextUnformatted(timingsFn());
         if (_diagnostics?.ReloadOffsets is { } reloadFn)
         {
-            if (ImGui.SmallButton("Reload offsets"))
+            if (ImGui.SmallButton("Reload Offsets"))
             {
                 try { reloadFn(); }
                 catch (Exception ex) { _log($"[menu] reload offsets failed: {ex.Message}"); }
@@ -407,28 +407,28 @@ public sealed class OverlayMenu
         }
         if (_diagnostics?.ReloadPlugins is { } reloadPluginsFn)
         {
-            if (ImGui.SmallButton("Reload plugins"))
+            if (ImGui.SmallButton("Reload Plugins"))
             {
                 try { reloadPluginsFn(); }
                 catch (Exception ex) { _log($"[menu] reload plugins failed: {ex.Message}"); }
             }
             ImGui.SameLine();
         }
-        if (ImGui.SmallButton("Reset timings"))
+        if (ImGui.SmallButton("Reset Timings"))
         {
             loader.ResetTimings();
             _diagnostics?.ResetCoreTimings?.Invoke();
         }
         ImGui.SameLine();
         var autoReload = _core.AutoReloadPlugins.Value;
-        if (ImGui.Checkbox("Auto-reload", ref autoReload))
+        if (ImGui.Checkbox("Auto-Reload", ref autoReload))
             _core.AutoReloadPlugins.Value = autoReload;
 
         ImGui.TextUnformatted($"Plugins: {plugins.Length} loaded, {disabledCount} disabled, {totalFaults} total faults");
         if (disabledCount > 0 || snapshots.Any(s => s.Diag.ConsecutiveFaults > 0))
         {
             ImGui.SameLine();
-            if (ImGui.SmallButton("Reset all faults"))
+            if (ImGui.SmallButton("Reset All Faults"))
                 loader.ResetAllFaults();
         }
 
@@ -523,10 +523,10 @@ public sealed class OverlayMenu
             ImGui.SetNextItemWidth(160 * _menuScale);
             ImGui.InputTextWithHint("##log_filter", "Filter logs...", ref _logFilter, 64);
             ImGui.SameLine();
-            if (ImGui.SmallButton("Copy logs"))
+            if (ImGui.SmallButton("Copy Logs"))
                 ImGui.SetClipboardText(string.Join(Environment.NewLine, filtered));
             ImGui.SameLine();
-            if (ImGui.SmallButton("Clear logs"))
+            if (ImGui.SmallButton("Clear Logs"))
                 logBuffer.Clear();
 
             if (ImGui.BeginChild("##diag_logs", Vector2.Zero, ImGuiChildFlags.Borders))
@@ -570,7 +570,7 @@ public static class SettingsUi
         DrawProperties(settings, properties.Where(p => p.GetCustomAttribute<SectionAttribute>() is null));
         foreach (var section in properties.GroupBy(p => p.GetCustomAttribute<SectionAttribute>()?.Name))
         {
-            if (section.Key is null || !ImGui.TreeNodeEx(section.Key + "##section_" + section.Key)) continue;
+            if (section.Key is null || !ImGui.TreeNodeEx(TitleCase(section.Key) + "##section_" + section.Key)) continue;
             DrawProperties(settings, section);
             ImGui.TreePop();
         }
@@ -584,7 +584,7 @@ public static class SettingsUi
 
             var value = p.GetValue(settings);
             var menu = p.GetCustomAttribute<MenuAttribute>();
-            var label = menu?.Name ?? Humanize(p.Name);
+            var label = TitleCase(menu?.Name ?? Humanize(p.Name));
 
             if (value is ISettingNode node)
             {
@@ -719,6 +719,36 @@ public static class SettingsUi
                 break;
         }
         if (tooltip is not null && ImGui.IsItemHovered()) Tooltip(tooltip);
+    }
+
+    private static readonly HashSet<string> SmallWords =
+        new() { "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "of", "on", "or", "per", "the", "to", "vs", "with" };
+    private static readonly HashSet<string> UnitWords = new() { "(ms)", "(s)", "(ex)", "(c)", "(div)" };
+
+    // Capitalises each word of a label. Small words stay in lower case unless first; units and names such as
+    // poe.ninja are left as they are.
+    private static string TitleCase(string label)
+    {
+        var words = label.Split(' ');
+        for (var i = 0; i < words.Length; i++)
+        {
+            var word = words[i];
+            if (word.Contains('.') || UnitWords.Contains(word)) continue;
+            if (i > 0 && SmallWords.Contains(word.TrimEnd(')', ',', ':').ToLowerInvariant()))
+            {
+                words[i] = word.ToLowerInvariant();
+                continue;
+            }
+            var chars = word.ToCharArray();
+            for (var c = 0; c < chars.Length; c++)
+            {
+                // The first letter of the word, and of each part after a hyphen or slash.
+                var starts = c == 0 || chars[c - 1] is '-' or '/' or '(';
+                if (starts) chars[c] = char.ToUpperInvariant(chars[c]);
+            }
+            words[i] = new string(chars);
+        }
+        return string.Join(' ', words);
     }
 
     private static string Humanize(string name)

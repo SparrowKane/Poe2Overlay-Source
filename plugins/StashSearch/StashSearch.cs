@@ -262,7 +262,7 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
 
         Interlocked.Exchange(ref _pageSeen, Environment.TickCount64);
         if (_scanning) ImGui.TextUnformatted("Looking for guild stash tabs...");
-        else if (ImGui.Button("Find guild stash tabs")) _scanRequested = true;
+        else if (ImGui.Button("Find Guild Stash Tabs")) _scanRequested = true;
         if (_scan is { } scan) ImGui.TextUnformatted($"Tabs and pages found outside your own list: {scan.Addresses.Count} (scan took {scan.Seconds:0.0} s)");
         ImGui.TextUnformatted("Guild stash: open each tab and page first. Changing area clears them.");
         var query = _query;

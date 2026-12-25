@@ -2,19 +2,15 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-25. Delivered as `Poe2Overlay-stash-values.zip`.
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-test-fix.zip` (build error in the tests fixed, after `Poe2Overlay-mouse.zip`).
 
 ## Start here
 
-1. Latest delivery (not yet checked in game):
-   - Stash Search **Show values**: value per result and totals, split into guild scan tabs and own tabs.
-   - Item Overlay **Price items in other windows**, with **Record window items** for windows that show nothing
-     (`OtherWindows.cs`).
-   - Loot Highlighter and Map Overlay retired; their settings are taken over by Item Overlay and Area Map.
-   - Build error in `PerfectRolls.cs` fixed (`Poe2Overlay-build-fix.zip`).
-   Held for the next set of changes (owner): quad tab price boxes and star position (see `docs/later.md`).
-   Delivery before: confirmed on GitHub (stash value panel, slot-sized price boxes, name toggles). Owner (2026-12-25):
-   price boxes appear in the quad tab but are unreadable on small items; the star sits centre right.
+1. Latest delivery: mouse movement in the shared sender (`InputControl.Mouse.cs`, `MousePath.cs`) with a test
+   button in Input Limiter. No plugin uses it yet.
+   Delivery before (checks are in `docs/later.md`): title case for setting labels, no console lines for perfect rolls,
+   no price boxes in quad tabs (new toggle), star always bottom right with the price box making room.
+   Confirmed (owner, 2026-12-25): guild totals, prices on items in a player trade, ground drop labels, map walls.
 2. Confirmed (owner), Item Overlay: old settings imported, settings survive restarts, league choice changes prices, hover
    popup, hide boxes while hovering, equipped boxes, equipped star toggle, ground labels. Old Drop alert and Perfect rolls
    folders are removed.
@@ -59,12 +55,13 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
   Fragment, Waystone, Breach, Unique, Flask, Gem, Augment, Expedition, Ritual, Abyss, Relics).
 - Threat Warnings: own rules from RePoE mod ids; effect radius is not read. The log received covers only town.
 - Map plugin: steps 1 and 2 done. No Azmerian Spirit entries in `AreaMap.log` yet, so their labels wait.
-- Auto Flask: confirmed working. The owner dropped ReAgent-style rules for now.
+- Auto Flask: confirmed working. ReAgent-style skill use is back on the list (`docs/later.md`).
 - `scripts/update-all.ps1`: confirmed working.
 
 ## Next task
 
-Held items above (quad tab price boxes, star position), after fixing what the in-game checks turn up. `docs/later.md` lists what is left from NinjaPricer.
+Not chosen yet. Owner: implement changes first; in-game checks wait in `docs/later.md` unless critical. `docs/later.md`
+lists what is left from NinjaPricer.
 
 ## Earlier state still worth knowing
 

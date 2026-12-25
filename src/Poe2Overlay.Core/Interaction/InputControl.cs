@@ -8,7 +8,7 @@ namespace Poe2Overlay.Core.Interaction;
 /// hooks, sends plugin input, and gates plugin memory writes. It only works while the Input Limiter plugin keeps it
 /// alive: without that, the owner's input passes untouched and plugin actions are refused.
 /// </summary>
-public sealed class InputControl
+public sealed partial class InputControl
 {
     public static InputControl Shared { get; } = new();
 
@@ -54,6 +54,7 @@ public sealed class InputControl
     public void Stop()
     {
         if (_thread is null) return;
+        Volatile.Read(ref _mouseJob)?.Stop("the sender stopped");
         PostThreadMessage(_threadId, QuitMessage, 0, 0);
         _thread.Join(2000);
         _thread = null;
@@ -75,7 +76,7 @@ public sealed class InputControl
     /// <summary>Clicks where the pointer is. False when the game is not in front or the limit is used up.</summary>
     public bool TryClick(bool right = false)
     {
-        if (!GameInFront() || !TryPluginAction()) return false;
+        if (MouseBusy || !GameInFront() || !TryPluginAction()) return false; // not while the pointer is on its way
         return Send(
             new INPUT { Data = new InputData { Mouse = new MOUSEINPUT { Flags = right ? 0x0008u : 0x0002u, Extra = OwnEvent } } },
             new INPUT { Data = new InputData { Mouse = new MOUSEINPUT { Flags = right ? 0x0010u : 0x0004u, Extra = OwnEvent } } });
@@ -153,7 +154,12 @@ public sealed class InputControl
 
     private nint Mouse(int code, nint message, nint data)
     {
-        if (code >= 0 && message != 0x200) // moving the pointer is not an action
+        if (code >= 0 && message == 0x200) // moving the pointer is not an action, but it takes the mouse back
+        {
+            var move = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(data);
+            if (move.Extra != OwnEvent) UserMoved(move.X, move.Y);
+        }
+        else if (code >= 0)
         {
             var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(data);
             if (info.Extra != OwnEvent)
@@ -167,6 +173,7 @@ public sealed class InputControl
                     0x20B => (x, true), 0x20C => (x, false),
                     _ => (0, false),
                 };
+                if ((button != 0 && down) || (int)message is 0x20A or 0x20E) UserClicked();
                 if (button != 0 && Handle(button, down, true)) return 1;
                 // Each wheel notch is one action.
                 if ((int)message is 0x20A or 0x20E && Active && GameInFront()

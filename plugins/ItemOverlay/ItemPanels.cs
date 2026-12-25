@@ -49,7 +49,6 @@ public sealed partial class ItemOverlayPlugin
     {
         _known.Clear();
         ClearWindows();
-        _logged.Clear();
         _frame = NothingShown;
     }
 
@@ -266,18 +265,24 @@ public sealed partial class ItemOverlayPlugin
 
             // "~" marks an item that could be one of several uniques; the lowest value is shown.
             var text = (value.Min == value.Max ? "" : "~") + frame.Prices.Format(value.Min);
+            var top = style.BoxesAtTop.Value;
+            // A box along the bottom leaves the right corner to the star.
+            var starred = !top && HasStar(shown);
+            var right = starred ? shown.Box.Right - StarInset(shown) - StarRadius(shown) * 2f * 0.951f : shown.Box.Right;
             var zoom = 1f;
+            var width = Graphics.MeasureText(text).X + 4f; // on screen, in the GDI window
             if (Graphics.SupportsImGui) // the GDI window cannot resize text
             {
                 var ratio = HudScale.Ratio(GameController.ScreenSize).Y;
                 zoom = PriceTextPixels(shown) / (NormalText * ratio);
                 // A long value on a small item is shrunk further, to stay inside it.
                 var wide = Graphics.MeasureText(text).X + 4f * ratio;
-                zoom = Math.Min(zoom, shown.Box.Width / wide);
+                zoom = Math.Min(zoom, (right - shown.Box.X) / wide);
+                width = wide * zoom;
             }
 
-            var top = style.BoxesAtTop.Value;
-            var anchor = new Vector2(shown.Box.X + shown.Box.Width / 2f, top ? shown.Box.Top : shown.Box.Bottom);
+            var middle = shown.Box.X + shown.Box.Width / 2f;
+            var anchor = new Vector2(starred ? Math.Min(middle, right - width / 2f) : middle, top ? shown.Box.Top : shown.Box.Bottom);
             using var scaled = Graphics.At(anchor, zoom);
             var size = Graphics.MeasureText(text);
             var box = new RectangleF(anchor.X - size.X / 2f - 2f, top ? anchor.Y : anchor.Y - size.Y - 2f, size.X + 4f, size.Y + 2f);
@@ -291,7 +296,7 @@ public sealed partial class ItemOverlayPlugin
     private bool BoxesOn(Shown shown) => shown.Place switch
     {
         Place.Window => true,
-        Place.Left => Settings.Stash.PriceBoxes.Value,
+        Place.Left => Settings.Stash.PriceBoxes.Value && (Settings.Stash.QuadTabBoxes.Value || !IsQuadSlot(shown)),
         _ => shown.Item.Equipped ? Settings.Inventory.EquippedBoxes.Value : Settings.Inventory.PriceBoxes.Value,
     };
 
@@ -300,11 +305,13 @@ public sealed partial class ItemOverlayPlugin
     private const float NormalSlot = 52.7f; // width of an inventory slot, in pixels, on a 1080p window
     private const float NormalBox = 15f;    // the default price box size
 
+    // A quad tab's slots are half the normal width.
+    private bool IsQuadSlot(Shown shown) => SlotPixels(shown) < NormalSlot * 0.7f * GameController.ScreenSize.Y / 1080f;
+
     // Text height of a price box in screen pixels. It follows the item's slot size, so it shrinks in quad tabs.
     private float PriceTextPixels(Shown shown)
     {
-        var slot = Math.Min(shown.Box.Width / shown.Item.Width, shown.Box.Height / shown.Item.Height);
-        return Math.Max(SmallestText, NormalText * slot / NormalSlot * Settings.Style.BoxHeight.Value / NormalBox);
+        return Math.Max(SmallestText, NormalText * SlotPixels(shown) / NormalSlot * Settings.Style.BoxHeight.Value / NormalBox);
     }
 
     private void DrawValuePanel(ValuePanel panel)

@@ -140,7 +140,7 @@ The Host loads whichever files exist at startup via `RePoEData` (loading makes n
 - `PluginLoader` supports optional `IPluginMetadata` (`PluginApiKind`, `PluginCapabilities`), automatic disable after 10 consecutive faults in `Tick` or in `Render`, counted separately (`IsDisabled`, `ResetFaults`, `ResetAllFaults`), runtime diagnostics (`GetDiagnostics` with `LastTickMs`/`MaxTickMs`/`LastRenderMs`/`MaxRenderMs`/`TotalFaults`/`LastError`, plus `ResetTimings`), and collectible in-memory hot-reload (`LoadFromCollectible`, `ReloadCollectible`) with shared-batch sibling assembly resolution for compat plugins.
 - `OverlayMenu` includes a sidebar plugin filter (when 4+ plugins are loaded) and a **Diagnostics** tab with live FPS, offset/game status, **Reload offsets**, **Reload plugins**, **Auto-reload** (debounced `plugins/` DLL watcher), **Reset timings**, per-plugin fault/timing table with **Reset** / **Reset all faults**, and a filterable **Recent Logs** viewer with **Copy logs** and **Clear logs**.
 - `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `ItemOverlay` labels and alerts on ground drops and shows item prices (see "Item Overlay"); `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts and monster counts; `SamplePlugin` (Status Panel) shows character level, vitals, area name, level and hash, and entity counts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
-- Effect types (`BuffKind`): 1 buff, 2 debuff, 4 flask, 5 hex, 13 herald, 14 mark, 17 charm, 18 no RePoE category. `IsDebuff` covers debuffs, hexes and marks. `BuffList` announces a type that is not listed, and its **Hide internal effects** setting hides effects marked invisible (flasks excepted).
+- Effect types (`BuffKind`): 1 buff, 2 debuff, 4 flask, 5 hex, 13 herald, 14 mark, 17 charm, 18 no RePoE category. `IsDebuff` covers debuffs, hexes and marks. `BuffList` announces a type that is not listed, and its **Hide Internal Effects** setting hides effects marked invisible (flasks excepted).
 - Stateful / interactive plugin services (`PluginServices.cs`) are wired into `PluginContext` per plugin by `PluginLoader.CreatePluginContext`:
   - `Storage` (`PluginStorage`) — sandboxed local storage under `data/plugin-storage/<plugin>/` with atomic writes, JSON helpers, and path-traversal guards.
   - `Notifier` (`PluginNotifier`) — rate-limited audio/console alerts (`TryBeep`, `TrySystemAlert`, `Log`).
@@ -148,7 +148,7 @@ The Host loads whichever files exist at startup via `RePoEData` (loading makes n
 - `UiElementReader` (plus `ExileCore2.PoEMemory.Element` and `GameHelper.RemoteObjects.UiElement`) includes `ReadChildByPath` / `GetChildByPath` and `FindChildByStringId`.
 
 ## Closing, crashes and graphics resets
-The program closes when the game closes or crashes. Turn **Close when the game closes** off in the settings window to keep it open; With the setting on or off, the program never attaches to a new or second game instance after its first attach; restart it for that. A game exit code that shows a crash, and any unhandled error in the program, are logged to `data/crash.log` and summarised in the console at the next start. A run that ends without closing (for example ended from Task Manager) is reported as such, with no cause. An exit code names the kind of crash, not what led to it.
+The program closes when the game closes or crashes. Turn **Close When the Game Closes** off in the settings window to keep it open; With the setting on or off, the program never attaches to a new or second game instance after its first attach; restart it for that. A game exit code that shows a crash, and any unhandled error in the program, are logged to `data/crash.log` and summarised in the console at the next start. A run that ends without closing (for example ended from Task Manager) is reported as such, with no cause. An exit code names the kind of crash, not what led to it.
 
 If the graphics driver resets, the ImGui overlay creates a new device and carries on. This does not apply to `--gdi`.
 
@@ -193,13 +193,17 @@ Every interaction with the game goes through one sender in Core (`InputControl`)
 plugin memory writes, and, for counting, your own key presses, mouse clicks and wheel notches (also from
 auto-clickers). The **Input Limiter** plugin sets the limit:
 
-- **Actions per second** (default 10) covers everything within any one second.
+- **Actions per Second** (default 10) covers everything within any one second.
 - Your input goes first. Plugins get what is left, and never the part **kept free for you** (default 2). Your input is
   only held back during a temporary limit.
 - A "too many actions" kick is read from the game's `logs/Client.txt` (English client). The busiest second of the five
   before it decides who caused it. If plugins made at least half, the actions per second drop by one. Otherwise your
   input is limited for a while (default 5 a second for 45 s; 30 to 60 s). A warning shows the counts, and the menu can
   undo the change. If nothing was counted, you are only warned.
+- Plugins move the mouse as a hand would: a slight curve, slow at both ends, longer for longer distances, ending at a
+  slightly different point each time. Moving is not counted; a click is. Only one movement runs at a time. It stops as
+  soon as you move or click the mouse, and none starts until your mouse has rested for 0.3 s, while a mouse button is
+  held or, for a click, while Shift, Ctrl or Alt is held. **Test Mouse Movement** shows it without clicking.
 - Esc, Tab, Shift, Ctrl, Alt and the Windows keys are never held back.
 - Windows can silently remove an input hook that answered too slowly, so the hooks are reinstalled every 2 seconds.
 - With the plugin off or not loaded, your input passes untouched and plugin actions and memory writes are refused
@@ -246,7 +250,7 @@ own list, so it may also include ones that are not guild tabs; results describe 
 The page shows how long the scan took. Press it again after opening more tabs or pages. **Show totals** lists how many of each
 item there are, among the matches or, with nothing typed, in every viewed tab.
 
-**Show values** (on by default) adds each result's value from poe.ninja, for the league chosen on the Settings tab, and a
+**Show Values** (on by default) adds each result's value from poe.ninja, for the league chosen on the Settings tab, and a
 total: of the matches or, with nothing typed, of every viewed tab, split into guild scan tabs and your own tabs. With
 totals on, the most valuable items come first. Items with no price (rare and magic items among them) add nothing, and a
 unique that could be one of several counts at its lowest value. The guild total covers only the tabs and pages opened
@@ -273,7 +277,7 @@ poe.ninja also asks desktop apps to go through their own server; this program ca
 
 `plugins/ItemOverlay` ("Item Overlay", off until enabled) draws what is known about items. It only reads. It replaces
 the Drop alert and Perfect rolls plugins and takes over their settings the first time it runs. Its settings are grouped
-in sections that open when clicked. **Use poe.ninja prices** switches all values on or off. Price displays follow
+in sections that open when clicked. **Use poe.ninja Prices** switches all values on or off. Price displays follow
 NinjaPricer (https://github.com/exCore2/NinjaPricer).
 
 Values are written as `ex`, `c` or `d`. Green, pink and orange on purple mark values from 20, 50 and 500 ex; the limits
@@ -288,13 +292,13 @@ requested; lists saved earlier for other leagues stay on disk and are not refres
 
 ### Stash and inventory
 
-- **Price boxes**: the value on each priced item, at the bottom (or the top), on a background just larger than the text.
-  Its size follows the item's slot, so it is smaller in a quad tab; **Price box size** sets it for a normal slot. `~` marks an item that
+- **Price Boxes**: the value on each priced item, at the bottom (or the top), on a background just larger than the text.
+  Its size follows the item's slot, so it is smaller in a quad tab; **Price Box Size** sets it for a normal slot. Quad tabs show none unless **Price Boxes in Quad Tabs** (under **Stash**) is on. `~` marks an item that
   could be one of several uniques; the lowest value is shown. Inventory boxes can include equipped items.
-- **Value panel** (Stash): the total of what the left panel shows, in Exalted, Divine and Chaos Orbs, with the most
+- **Value Panel** (Stash): the total of what the left panel shows, in Exalted, Divine and Chaos Orbs, with the most
   valuable entries. Only the open tab counts. It sits in the top left corner of the game window; turn on
-  **Move value panel** to place it with **Panel X** and **Panel Y**.
-- **Value panel** (Inventory): the total of the items you carry, while the inventory is open.
+  **Move Value Panel** to place it with **Panel X** and **Panel Y**.
+- **Value Panel** (Inventory): the total of the items you carry, while the inventory is open.
 - **Hovered item**: a popup with the value, value of each in a stack, possible unique names and the change over 7 days.
 
 Open the inventory once after starting the Host: the field that links a panel element to its item is found from the
@@ -303,52 +307,51 @@ layout per stash tab type is needed.
 
 ### Other windows
 
-**Price items in other windows** (under **Other Windows**) draws price boxes, stars and the value popup on items in
+**Price Items in Other Windows** (under **Other Windows**) draws price boxes, stars and the value popup on items in
 Ritual rewards, merchant, trade and other windows, found in the same way as in the panels. Windows that show only a kind
 of item, not a real item (the Currency Exchange may be one), are not expected to work. Worn gear and flasks shown on the
 screen are left alone. A newly opened window can take a second or two to be noticed.
 
-**Record window items** is for testing a window that shows no prices: with it open, press the button, then send
+**Record Window Items** is for testing a window that shows no prices: with it open, press the button, then send
 `data/plugin-storage/Item Overlay/window-items.txt`. The game data pauses for a few seconds while it searches.
 
 ### Ground drops
 
-Drops are labelled by rarity, currency and gem category, with alerts. **Show item name** puts the name on the label;
-with it off, **Always name watched and valuable items** keeps the name on those (valuable: at least **Minimum value**, or
+Drops are labelled by rarity, currency and gem category, with alerts. **Show Item Name** puts the name on the label;
+with it off, **Always Name Watched and Valuable Items** keeps the name on those (valuable: at least **Minimum Value**, or
 **Valuable from** when no minimum is set). A label with nothing left to say is not drawn. Uniques are named from their art
 (`data/repoe/uniques.json`), so unidentified ones are named too, and uniques that share art show both names.
 
 A watched item gets an alert, a line from your character and, while it is off screen, a label at the screen edge.
-**Watch all uniques** watches every unique. **Watched items** adds any item at all, currency and equipment included, by
-name or part of a name, separated by commas; turn **Watch all uniques** off to watch only the list. List other items by
+**Watch All Uniques** watches every unique. **Watched Items** adds any item at all, currency and equipment included, by
+name or part of a name, separated by commas; turn **Watch All Uniques** off to watch only the list. List other items by
 the name on their label (the base name for rare and magic items). A part of a name matches everything containing it, so
 `Orb` matches every orb. With a list, a unique that cannot be named counts as watched.
 
-Only items the game has loaded around you can be seen at first. With **Remember watched items**, a watched item keeps
+Only items the game has loaded around you can be seen at first. With **Remember Watched Items**, a watched item keeps
 its label (marked "remembered") and line after you walk too far for the game to keep it loaded. It is forgotten on an
-area change, or when it is missing while you are within **Forget distance** of it, so one that someone else picked up
+area change, or when it is missing while you are within **Forget Distance** of it, so one that someone else picked up
 stays marked until then.
 
 It replaces Loot Highlighter. On its first run it takes over that plugin's settings if only Loot Highlighter was
 labelling drops; otherwise your Item Overlay choices stay, and it takes only the drop level, distance and maximum
 distance settings still at their defaults.
 
-**Show value** adds values to labels. Set **Minimum value** (for example `1ex`, `5c`, `1d` or `1div`) to watch priced
+**Show Value** adds values to labels. Set **Minimum Value** (for example `1ex`, `5c`, `1d` or `1div`) to watch priced
 items by value: stackables at or above it are watched (the whole stack counts), and uniques below it are not. A unique
-with no price stays watched, and **Watched items** always are. With **Alert on currency drops** on, currency priced
-below **Minimum value** does not alert; currency without a price still does, and so do **Watched items**.
+with no price stays watched, and **Watched Items** always are. With **Alert on Currency Drops** on, currency priced
+below **Minimum Value** does not alert; currency without a price still does, and so do **Watched Items**.
 
-Uncut gems (**Show uncut gems**) and Lineage support gems (**Show lineage gems**) are their own categories, apart from
+Uncut gems (**Show Uncut Gems**) and Lineage support gems (**Show Lineage Gems**) are their own categories, apart from
 currency. A Lineage gem is only recognised once it has a price.
 
 ### Perfect rolls
 
 A gold star in the bottom right corner of an identified unique with best rolls, sized to the item slots it is in
-(**Star size (% of a slot)**); it sits above the price box if there is one. Every explicit roll that can vary must be at
+(**Star Size (% of a Slot)**); a price box along the bottom shifts left or shrinks to make room for it. Every explicit roll that can vary must be at
 the end of its range that is best for the player, using `data/repoe/mods.json`: the higher value except for stats such
 as costs, charges used, requirements and damage taken (`plugins/ItemOverlay/RollDirection.cs`). **Show on equipped
-items** turns the star on equipped items, flasks and charms included, on or off. Implicit mods are not judged. The rolls
-of each unique judged are written to the console. The temporary **Test star on uniques** switch stars every identified
+items** turns the star on equipped items, flasks and charms included, on or off. Implicit mods are not judged. The temporary **Test Star on Uniques** switch stars every identified
 unique.
 
 ## Window scaling

@@ -28,9 +28,12 @@ Follow these in every session, with any AI assistant or helper.
 - Mention deleting files or rebuilding only when files actually need to be deleted or the program needs
   to be rebuilt. Do not say that nothing needs deleting or rebuilding.
 - Do not give the command for running the tests unless the owner asks or the command changes.
+- Implement changes first. Add their in-game checks to "In-game checks" in `docs/later.md` and come back to them
+  when no changes or recommended work (new plugins or features included) are pending. Raise a check straight away only
+  when it is critical to do before moving on.
 - With each delivery, say briefly what to run or check in game (for example `verify` after offset changes).
 - Do not remove or bypass the plugin gate unless the owner asks.
-- Update `README.md` whenever behavior changes.
+- Update `README.md` whenever behaviour changes.
 - Before changing anything, check that each change listed in `docs/handoff.md` is really present and
   complete in the files you are working from. If something is missing or different, tell the owner before
   editing, to avoid data loss or mismatched files. If you cannot see the local copy, ask for those files.
@@ -94,7 +97,7 @@ Every new or changed plugin drawing must scale with the game window (see "Window
 - Keep the plugin list small. Before creating a plugin, check whether an existing one covers a similar function, and
   extend it or merge the two into one hybrid plugin. This applies to all plugins, not only temporary ones.
 - What is drawn on or about items belongs in Item Overlay (`plugins/ItemOverlay`): stash, inventory, reward, trade and
-  other windows. The same information looks the same everywhere, using its shared value colors and price box style.
+  other windows. The same information looks the same everywhere, using its shared value colours and price box style.
 - Group a plugin's settings into collapsible sections once it has more than one area. `[Section("Name")]` on a property
   only changes the menu, so prefer it; `[Submenu(CollapsedByDefault = true)]` on a nested class also nests the saved file.
 
@@ -108,8 +111,10 @@ has a destination.
 
 - Use British English spelling in everything displayed or written for reading: menus, on-screen text, console and log
   lines, and documents ("colour", "realise", "centre"). Code identifiers may keep American spelling.
-- Write plugin names and settings section headings in title case, with small words such as "and", "or", "of" and "the"
-  in lower case unless first: "Item Overlay", "Price Boxes and Value Colours".
+- Write plugin names, settings section headings, and the labels of toggles, sliders, buttons and other options in title
+  case, with small words such as "and", "or", "of", "in" and "the" in lower case unless first: "Item Overlay",
+  "Price Items in Other Windows". `SettingsUi` does this for settings; type hand-drawn ImGui labels that way. Tooltips,
+  hints and messages are ordinary sentences.
 
 ## Settings window
 
@@ -141,10 +146,14 @@ New ideas the owner wants to keep for later go under "Ideas" in that file.
 - Finish the shared input sender and the Input Limiter plugin before starting work on any plugin that may send input
   to, or otherwise act on, the game (see `docs/later.md`). Every such interaction, memory writes by plugins included,
   goes through that sender and counts towards its limit. The owner's own key presses and mouse clicks count too.
+- When a plugin has to move the mouse (for example from one item slot to another), move it so that it looks like the
+  player moving it by hand, never jumping straight to the new place. The movement and its clicks follow the Input
+  Limiter's rules: clicks and key presses count towards the limit, movement does not. Use `InputControl.StartMouse`,
+  which stops when the owner uses the mouse and lets only one movement run at a time.
 - `Poe2Overlay` is the root folder.
 - This project will not be published or distributed. Any current public access is only so assistants can read the
   files, and will be removed once the owner considers the project complete. Ignore the repository's public status.
-- Ignore missing-license issues. The owner allows plugins, files and code from other sources to be copied for this
+- Ignore missing-licence issues. The owner allows plugins, files and code from other sources to be copied for this
   project's use.
 - The repository is public only until the program is finished; then it and its files will not be public.
   `data/targets.json` is in it for reference only for now.

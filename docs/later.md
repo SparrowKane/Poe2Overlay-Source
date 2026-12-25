@@ -5,11 +5,6 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 - Always at the top of the list: general performance, compatibility, functionality and bug fixes.
 - Threat Warnings: ask for `data/ThreatWarnings.log`, tune the rules, add boss aids, then remove the log.
 - Stash Search: check unique item names in game.
-- Item Overlay price boxes are unreadable in the quad tab, above all on 1x1 items (owner, 2026-12-25). They must not be
-  wider or taller than the item's slot. Options: remove them there, or switch them off for now. Held for the next set of
-  changes after this one.
-- Item Overlay star: move it from the centre right to the bottom right of the item (owner, 2026-12-25). Held for the next
-  set of changes, together with the price boxes so the two do not collide.
 - Stash tab names (not read yet). The owner cannot rename tabs for now; a distinctive name would help find them in
   memory. Tab affinities can be changed, if useful.
 - Item Overlay, later from NinjaPricer: sound alerts by value; switches to skip pricing by
@@ -30,15 +25,49 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 - In a hideout, run `state` and check that the `WorldArea` id starts with `Hideout` (used by `IsHideout` and `IsPeaceful`). No hideout access on 2026-12-23.
 - Check the console's `glory` command in game (current Glory against the skill icons; see `docs/glory-notes.md`). Required Glory can be added once that works. The owner could not test it on 2026-12-23.
 - Input Limiter in game: the settings page says it is counting input and watching the game log; the kick line is in the PoE2 `logs/Client.txt` (seen so far only in PoE1 reports); after a real kick, the warning counts look right.
-- Plugin candidates suggested after the map plugin, not yet approved: HealthBars
-  against Monster Overlay; PickIt (the sender cannot move the mouse).
-
 - Look into adding controller support (owner, 2026-12-24). The controller layout puts some panels elsewhere in the UI.
 
 - Remind the owner: after meeting an Azmerian Spirit, send `data/AreaMap.log` (needed for spirit labels).
 
 - Remove the temporary **Test star on uniques** switch in Item Overlay once the equipped toggle and the
   perfect-roll judging have been checked in game.
+
+## Approved plugin work
+
+Approved by the owner (2026-12-25). Follow "One plugin per kind of function" in `AGENTS.md`. References:
+ExileCore2 and GameHelper2 (links in `AGENTS.md`).
+
+No input needed:
+
+- Atlas overlay: GameHelper2's Atlas2 and ExileCore2's ExileMaps. Some Atlas node offsets are already here.
+- ExpeditionIcons (exCore2): preferably part of Area Map.
+- WhereAreYouGoing (where monsters aim and walk): preferably part of Threat Warnings. First check that monster
+  destinations can be read.
+- Currency Exchange prices in Item Overlay, with GameHelper2's LootValue as a reference.
+- HealthBars as part of Monster Overlay, with status icons (ailments, curses, exposure, armour break, buffs) like
+  WhatsAHealthBar (https://github.com/ParogDev/WhatsAHealthBar).
+
+Send input, so the input sender and Input Limiter come first (see Ground rules in `AGENTS.md`):
+
+- Input sender: mouse movement is in. Still to add when a plugin needs it: clicks with Ctrl or Shift held (moving
+  items), and a shared check that an action is valid before it is sent.
+- PickIt: pick up items by rules.
+- Automatic skill use, with ReAgent as a reference: conditions such as casting a buff skill when its buff is missing,
+  or using a skill when a set number of monsters is nearby, optionally only counting those at, above or below a chosen
+  rarity, and other conditions of that kind. Check what Auto Flask shares with it before building. It needs built-in
+  checks so it never tries an invalid action, such as a skill that is on cooldown or not available.
+
+## In-game checks
+
+Come back to these when no changes or recommended work are pending (see `AGENTS.md`).
+
+- Settings window: labels are in title case, hand-drawn buttons included.
+- Item Overlay: no price boxes in the quad tab; **Price Boxes in Quad Tabs** turns them on. Normal and special stash
+  tabs still show them.
+- Item Overlay star (**Test Star on Uniques**): bottom right of the item, not overlapped by the price box.
+- Item Overlay: no `rolls of` lines in the console.
+- Input Limiter **Test Mouse Movement**: the pointer visits four places smoothly, stops when you move the mouse, and
+  lands where expected (also with display scaling or a windowed game).
 
 ## Ideas
 

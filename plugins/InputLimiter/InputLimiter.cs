@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Numerics;
 using ImGuiNET;
 using Poe2Overlay.Core.Api;
@@ -37,6 +38,14 @@ public sealed class InputLimiterPlugin : BaseSettingsPlugin<InputLimiterSettings
     private volatile bool _undoRequested;
     private volatile bool _testRequested;
 
+    // Where the movement test goes, as shares of the game window.
+    private static readonly Vector2[] TestPoints = { new(0.3f, 0.35f), new(0.7f, 0.4f), new(0.5f, 0.7f), new(0.35f, 0.6f) };
+    private volatile bool _moveTestRequested;
+    private volatile string _moveTestStatus = "";
+    private long _moveTestAt;
+    private int _moveTestStep = -1; // -1 when no test is running
+    private MouseJob? _moveJob;
+
     public override string PluginName => "Input Limiter";
 
     public override bool Initialise()
@@ -58,9 +67,43 @@ public sealed class InputLimiterPlugin : BaseSettingsPlugin<InputLimiterSettings
         if (_testRequested) ShowTestWarning(now);
         Apply();
         _input.KeepAlive();
+        TestMovement(now);
         if (now - _polledAt < 500) return;
         _polledAt = now;
         if (_log?.Poll() == true) OnKick(now);
+    }
+
+    // Moves the pointer between a few places without clicking, to see that it looks like a hand. Starts after a delay,
+    // so there is time to return to the game and let go of the mouse.
+    private void TestMovement(long now)
+    {
+        if (_moveTestRequested)
+        {
+            _moveTestRequested = false;
+            (_moveTestStep, _moveJob, _moveTestAt) = (0, null, now + 3000);
+            _moveTestStatus = "Starting in 3 s: return to the game and let go of the mouse.";
+        }
+        if (_moveTestStep < 0 || now < _moveTestAt) return;
+
+        if (_moveJob is { } job)
+        {
+            if (!job.Finished) return;
+            if (!job.Succeeded) { EndMovementTest($"Stopped: {job.Reason}."); return; }
+            _moveJob = null;
+            _moveTestAt = now + 400;
+            if (++_moveTestStep == TestPoints.Length) EndMovementTest("Finished.");
+            return;
+        }
+
+        var point = TestPoints[_moveTestStep] * GameController.ScreenSize;
+        _moveJob = _input.StartMouse(new RectangleF(point.X - 20, point.Y - 20, 40, 40));
+    }
+
+    private void EndMovementTest(string result)
+    {
+        (_moveTestStep, _moveJob) = (-1, null);
+        _moveTestStatus = result;
+        GameController.Log($"[input] movement test: {result}");
     }
 
     private void Apply()
@@ -146,9 +189,11 @@ public sealed class InputLimiterPlugin : BaseSettingsPlugin<InputLimiterSettings
             ImGui.TextUnformatted($"New log lines read: {log.LinesRead}");
             if (log.Error is { } error) ImGui.TextUnformatted($"Cannot read the log: {error}");
         }
-        if (ImGui.Button("Show a test warning")) _testRequested = true;
+        if (ImGui.Button("Show a Test Warning")) _testRequested = true;
+        if (ImGui.Button("Test Mouse Movement")) _moveTestRequested = true;
+        if (_moveTestStatus.Length > 0) ImGui.TextUnformatted(_moveTestStatus);
         foreach (var line in _warning) ImGui.TextUnformatted(line);
         // Applied on the tick thread, which owns the warning and the settings changes.
-        if (_warning.Length > 0 && ImGui.Button("Undo the change and clear")) _undoRequested = true;
+        if (_warning.Length > 0 && ImGui.Button("Undo the Change and Clear")) _undoRequested = true;
     }
 }
