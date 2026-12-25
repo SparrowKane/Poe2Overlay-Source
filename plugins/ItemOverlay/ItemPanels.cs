@@ -9,7 +9,7 @@ using Poe2Overlay.Core.Pricing;
 
 namespace ItemOverlay;
 
-// Items shown in the side panels (stash, inventory, equipment): price boxes, value panels and the hover popup. Which
+// Items shown in the side panels (stash, inventory, equipment) and other windows: price boxes, value panels and the hover popup. Which
 // field of a panel element holds its item is not a known offset, so it is found by looking for the addresses of the
 // items the player carries, and found again after a restart. The element gives the item's place on screen, so no
 // layout per stash tab type is needed.
@@ -26,7 +26,9 @@ public sealed partial class ItemOverlayPlugin
     private sealed record Known(long At, string Name, string Unique, int Stack, int Width, int Height, bool Equipped,
         bool Perfect, ItemValue? Value);
 
-    private sealed record Shown(RectangleF Box, bool Left, Known Item);
+    private enum Place { Left, Right, Window }
+
+    private sealed record Shown(RectangleF Box, Place Place, Known Item);
 
     private sealed record ValuePanel(Vector2 Origin, string Text);
 
@@ -46,6 +48,7 @@ public sealed partial class ItemOverlayPlugin
     private void ClearPanels()
     {
         _known.Clear();
+        ClearWindows();
         _logged.Clear();
         _frame = NothingShown;
     }
@@ -56,33 +59,40 @@ public sealed partial class ItemOverlayPlugin
         if (now < _nextScan) return;
         _nextScan = now + ScanMs;
 
-        var wanted = Settings.PerfectRolls.Show.Value || Settings.Hover.Show.Value
+        var windows = Settings.Windows.Show.Value;
+        var wanted = windows || Settings.PerfectRolls.Show.Value || Settings.Hover.Show.Value
             || Settings.Stash.PriceBoxes.Value || Settings.Stash.ValuePanel.Value
             || Settings.Inventory.PriceBoxes.Value || Settings.Inventory.ValuePanel.Value;
-        var elements = wanted ? PanelElements() : new List<(nint Address, bool Left)>();
+        var elements = wanted ? PanelElements() : new List<(nint Address, Place Place)>();
+        var found = _itemOffset != 0 || elements.Count > 0 && FindItemOffset(elements);
+
+        _budget = NewItemsPerScan;
+        // After the panels, so an item that is in both is shown as a panel item.
+        if (found && windows) AddWindowElements(elements, now);
         if (elements.Count == 0)
         {
             _frame = NothingShown;
-            _panelStatus = "Open the inventory or a stash.";
+            _panelStatus = found ? "No window with items is open." : "Open the inventory once, so items can be recognised.";
             return;
         }
 
-        _budget = NewItemsPerScan;
         var shown = new List<Shown>();
-        if (_itemOffset != 0 || FindItemOffset(elements))
+        if (found)
         {
             var seen = new HashSet<nint>();
-            foreach (var (element, left) in elements)
+            var screen = GameController.ScreenSize;
+            foreach (var (element, place) in elements)
             {
                 var item = GameController.Memory.ReadPointer(element + _itemOffset);
                 // Only an object of the same class as a known item is read as one.
                 if (item == 0 || GameController.Memory.ReadPointer(item) != _itemVtable || seen.Contains(item)) continue;
                 if (Look(item, now) is not { Name.Length: > 0 } known) continue;
                 if (GameController.Ui.Read(element) is not { IsVisible: true } info || info.Rect.Width <= 0 || info.Rect.Height <= 0) continue;
+                if (place == Place.Window && !IsItemSlot(info.Rect, known, screen)) continue;
                 seen.Add(item);
-                shown.Add(new Shown(info.Rect.ToRectangleF(), left, known));
+                shown.Add(new Shown(info.Rect.ToRectangleF(), place, known));
             }
-            _panelStatus = $"{shown.Count} items shown (item field 0x{_itemOffset:X}).";
+            _panelStatus = $"{shown.Count} items shown, {shown.Count(s => s.Place == Place.Window)} of them in other windows (item field 0x{_itemOffset:X}).";
         }
 
         _frame = new Frame(shown, ValuePanels(shown, now), _book);
@@ -115,7 +125,7 @@ public sealed partial class ItemOverlayPlugin
         if (_book.DivineInEx <= 0 || GameController.IngameState is not { } state) return panels;
 
         var stash = Settings.Stash;
-        var left = shown.Where(s => s.Left).Select(s => s.Item).ToList();
+        var left = shown.Where(s => s.Place == Place.Left).Select(s => s.Item).ToList();
         if (stash.ValuePanel.Value && left.Any(i => i.Value is not null))
             // In the corner, the text starts just far enough in for its background to meet the window's edges.
             panels.Add(new ValuePanel(stash.MovePanel.Value ? new Vector2(stash.PanelX.Value, stash.PanelY.Value) : new Vector2(4f, 2f),
@@ -150,31 +160,35 @@ public sealed partial class ItemOverlayPlugin
     }
 
     // Every visible element under the open side panels. A hidden element hides its children, so they are skipped.
-    private List<(nint Address, bool Left)> PanelElements()
+    private List<(nint Address, Place Place)> PanelElements()
     {
-        var found = new List<(nint Address, bool Left)>();
+        var found = new List<(nint Address, Place Place)>();
         if (GameController.IngameState is not { } state) return found;
 
-        var queue = new Queue<(nint Address, bool Left)>();
-        foreach (var name in new[] { UiNames.LeftPanel, UiNames.RightPanel })
-            if (state.IsOpen(name) && state.Get(name) is { } panel) queue.Enqueue((panel.Address, name == UiNames.LeftPanel));
-
-        while (queue.Count > 0 && found.Count < MaxElements)
-        {
-            var (address, left) = queue.Dequeue();
-            found.Add((address, left));
-            foreach (var child in GameController.Ui.ReadChildren(address))
-            {
-                if (child == 0) continue;
-                var data = GameController.Memory.Read<UiElementBaseOffset>(child);
-                if (UiElementBaseFuncs.IsVisibleChecker(data.Flags)) queue.Enqueue((child, left));
-            }
-        }
+        foreach (var (name, place) in new[] { (UiNames.LeftPanel, Place.Left), (UiNames.RightPanel, Place.Right) })
+            if (state.IsOpen(name) && state.Get(name) is { } panel) AddVisible(panel.Address, place, found);
         return found;
     }
 
+    // Adds the element and every visible element under it.
+    private void AddVisible(nint root, Place place, List<(nint Address, Place Place)> found)
+    {
+        var queue = new Queue<nint>();
+        queue.Enqueue(root);
+        for (var count = 0; queue.Count > 0 && count < MaxElements; count++)
+        {
+            var address = queue.Dequeue();
+            found.Add((address, place));
+            foreach (var child in GameController.Ui.ReadChildren(address))
+                if (child != 0 && IsVisible(child)) queue.Enqueue(child);
+        }
+    }
+
+    private bool IsVisible(nint element) =>
+        UiElementBaseFuncs.IsVisibleChecker(GameController.Memory.Read<UiElementBaseOffset>(element).Flags);
+
     // The offset at which the most carried items are found among the elements.
-    private bool FindItemOffset(List<(nint Address, bool Left)> elements)
+    private bool FindItemOffset(List<(nint Address, Place Place)> elements)
     {
         var carried = GameController.ServerData?.Inventories.SelectMany(i => i.Items)
             .Select(i => i.ItemEntityAddress).Where(a => a != 0).ToHashSet();
@@ -248,10 +262,7 @@ public sealed partial class ItemOverlayPlugin
         foreach (var shown in frame.Items)
         {
             if (shown.Item.Value is not { } value || value.Max < minimum) continue;
-            var on = shown.Left ? Settings.Stash.PriceBoxes.Value
-                : shown.Item.Equipped ? Settings.Inventory.EquippedBoxes.Value
-                : Settings.Inventory.PriceBoxes.Value;
-            if (!on) continue;
+            if (!BoxesOn(shown)) continue;
 
             // "~" marks an item that could be one of several uniques; the lowest value is shown.
             var text = (value.Min == value.Max ? "" : "~") + frame.Prices.Format(value.Min);
@@ -275,6 +286,14 @@ public sealed partial class ItemOverlayPlugin
             Graphics.DrawText(text, new Vector2(box.X + 2f, box.Y + 1f), colors.Text);
         }
     }
+
+    // Whether price boxes are on for where the item is. Items in other windows are only listed while those are on.
+    private bool BoxesOn(Shown shown) => shown.Place switch
+    {
+        Place.Window => true,
+        Place.Left => Settings.Stash.PriceBoxes.Value,
+        _ => shown.Item.Equipped ? Settings.Inventory.EquippedBoxes.Value : Settings.Inventory.PriceBoxes.Value,
+    };
 
     private const float NormalText = 13f;   // height of the overlay's text at the reference size
     private const float SmallestText = 9f;  // smaller cannot be read

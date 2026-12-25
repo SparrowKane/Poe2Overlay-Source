@@ -57,6 +57,50 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
 
     public override string PluginName => "Area Map";
 
+    public override void OnLoad() => ImportMapOverlay();
+
+    // Takes over from Map Overlay. Where Area Map was already drawing walls, only wall colour, thickness and alignment
+    // still at their default are taken. The old file is renamed, so this happens once.
+    private void ImportMapOverlay()
+    {
+        var path = Path.Combine(Path.GetDirectoryName(SettingsPath)!, "Map Overlay.json");
+        if (!File.Exists(path)) return;
+        try
+        {
+            using (var old = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path)))
+            {
+                var root = old.RootElement;
+                var takeAll = root.TryGetProperty("Enable", out var enable) && enable.ValueKind == System.Text.Json.JsonValueKind.True
+                    && !(Settings.Enable.Value && Settings.ShowWalls.Value);
+                var defaults = new AreaMapSettings();
+                void Take(string name, Func<AreaMapSettings, ISettingNode> node, bool wanted = true)
+                {
+                    if (!wanted || !root.TryGetProperty(name, out var value)) return;
+                    if (takeAll || Equals(node(Settings).ToJsonValue(), node(defaults).ToJsonValue())) node(Settings).ReadJson(value);
+                }
+                Take("WallColor", s => s.WallColor);
+                Take("Thickness", s => s.Thickness);
+                Take("Scale", s => s.Scale);
+                Take("OffsetX", s => s.OffsetX);
+                Take("OffsetY", s => s.OffsetY);
+                Take("ShowMonsters", s => s.ShowMonsters, takeAll);
+                if (takeAll)
+                {
+                    Settings.Enable.Value = true;
+                    Settings.ShowWalls.Value = true;
+                }
+            }
+
+            SaveSettings();
+            if (SettingsStore.Flush(2000)) File.Move(path, path + ".imported", overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+            or InvalidOperationException)
+        {
+            GameController.Log($"[areamap] could not take over the Map Overlay settings: {ex.Message}");
+        }
+    }
+
     public const string AllPlaces = "All";
     private sealed record Routes(TerrainData Terrain, Vector2[] Goals, Vector2[][] Paths);
     private static readonly Color[] RouteColors =

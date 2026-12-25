@@ -2,17 +2,19 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-25. Delivered as `Poe2Overlay-price-readout.zip`.
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-stash-values.zip`.
 
 ## Start here
 
-1. Latest delivery (not yet checked in game): stash value panel in the top left corner, with **Move value panel** to
-   place it; text and setting labels wrap in the program window (both confirmed). Price status now reads "314ex = 24.7c". Only the chosen league is downloaded (already so).
-   Confirmed (owner): ground label toggles. When this was made, GitHub did not yet have this delivery or the one before.
-   Delivery before (check anything not listed as confirmed): price boxes sized to the item's slot with a background just larger than the
-   text (**Price box size**); **Show item name** and **Always name watched and valuable items** under Ground Drops; price
-   download progress in the price status; settings sections in the other plugins and the Settings tab; title case plugin
-   names; British spelling. Saved values should carry over unchanged.
+1. Latest delivery (not yet checked in game):
+   - Stash Search **Show values**: value per result and totals, split into guild scan tabs and own tabs.
+   - Item Overlay **Price items in other windows**, with **Record window items** for windows that show nothing
+     (`OtherWindows.cs`).
+   - Loot Highlighter and Map Overlay retired; their settings are taken over by Item Overlay and Area Map.
+   - Build error in `PerfectRolls.cs` fixed (`Poe2Overlay-build-fix.zip`).
+   Held for the next set of changes (owner): quad tab price boxes and star position (see `docs/later.md`).
+   Delivery before: confirmed on GitHub (stash value panel, slot-sized price boxes, name toggles). Owner (2026-12-25):
+   price boxes appear in the quad tab but are unreadable on small items; the star sits centre right.
 2. Confirmed (owner), Item Overlay: old settings imported, settings survive restarts, league choice changes prices, hover
    popup, hide boxes while hovering, equipped boxes, equipped star toggle, ground labels. Old Drop alert and Perfect rolls
    folders are removed.
@@ -62,7 +64,7 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 
 ## Next task
 
-Not chosen. First fix what the in-game checks above turn up. `docs/later.md` lists what is left from NinjaPricer.
+Held items above (quad tab price boxes, star position), after fixing what the in-game checks turn up. `docs/later.md` lists what is left from NinjaPricer.
 
 ## Earlier state still worth knowing
 

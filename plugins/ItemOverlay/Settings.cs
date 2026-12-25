@@ -15,6 +15,8 @@ public sealed class ItemOverlaySettings : ISettings
     public StashSettings Stash { get; set; } = new();
     [Menu("Inventory")]
     public InventorySettings Inventory { get; set; } = new();
+    [Menu("Other Windows", "Ritual rewards, merchants, trades and other windows that show real items")]
+    public WindowSettings Windows { get; set; } = new();
     [Menu("Hovered Item")]
     public HoverSettings Hover { get; set; } = new();
     [Menu("Perfect Rolls")]
@@ -99,6 +101,15 @@ public sealed class InventorySettings
     public RangeNode<int> PanelX { get; set; } = new(100, 0, 5000);
     [Menu("Panel Y")]
     public RangeNode<int> PanelY { get; set; } = new(800, 0, 5000);
+}
+
+[Submenu(CollapsedByDefault = true)]
+public sealed class WindowSettings
+{
+    [Menu("Price items in other windows", "Price boxes, stars and the value popup on items outside the stash and inventory panels")]
+    public ToggleNode Show { get; set; } = new(true);
+    [Menu("Record window items", "Testing: with a window open, writes where its items were found to window-items.txt. The game data pauses for a few seconds")]
+    public ButtonNode Record { get; set; } = new();
 }
 
 [Submenu(CollapsedByDefault = true)]

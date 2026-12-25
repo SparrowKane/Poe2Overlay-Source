@@ -11,8 +11,6 @@ date are not added unless the owner says so.
 | `ExileCore2Demo` | ExileCore2 demo | Porting template and layer load check. Draws nothing. |
 | `GameHelper2Demo` | GameHelper2 Demo | Porting template and layer load check. Draws nothing. |
 | `GrantedSkillsOverlay` | Granted Skills | Panel of skills granted by equipped items, with levels. |
-| `LootHighlighter` | Loot Highlighter | Ground drop names by rarity and currency, with drop level and distance; drop alerts. |
-| `MapOverlay` | Map Overlay | Walls and living monsters on the large map. |
 | `MinionTracker` | Minion Tracker | Active minions and deployed entities by skill; alert when the count drops. |
 | `MonsterOverlay` | Monster Overlay | Monster life bars and names by rarity; rare and unique proximity alerts; monster counts. |
 | `SamplePlugin` | Status Panel | Character name and level, life, mana and energy shield bars, area name, level and hash, entity counts. |
@@ -25,5 +23,8 @@ Functions now covered by a hybrid plugin.
 
 | Temporary plugin | Function | Covered by | Whole plugin? |
 | --- | --- | --- | --- |
-| `MapOverlay` | Walls and living monsters on the large map | `AreaMap` (Area Map) | Yes |
-| `LootHighlighter` | Ground drop names by rarity and currency, with drop level and distance; drop alerts | `ItemOverlay` (Item Overlay) | Yes |
+| None at present | | | |
+
+## Retired
+
+`LootHighlighter` (into Item Overlay) and `MapOverlay` (into Area Map), 2026-12-25, at the owner's request.

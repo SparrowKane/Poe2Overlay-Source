@@ -49,11 +49,10 @@ As in ExileCore, an `Entity` object lasts as long as the entity does, `Pos` is r
 `EntityAdded` / `EntityRemoved` (see `plugins/MonsterOverlay`). `AreaChange` runs first and should clear the plugin's collections.
 `GameController.Terrain` is the area's walkable grid (`IsWalkable(x, y)`); `plugins/TerrainOverlay` draws it around
 the character. Turn it off in the menu once you have checked it.
-`GameController.LargeMap` gives the open map's centre and grid-to-pixel scale; `plugins/MapOverlay` draws the walls
-The walls are built in the background, so they can appear a moment after loading.
-and monsters on it. `TerrainData.HeightAt(x, y)` gives ground height.
+`GameController.LargeMap` gives the open map's centre and grid-to-pixel scale, and `TerrainData.HeightAt(x, y)` gives
+ground height. Walls are built in the background, so they can appear a moment after loading.
 
-`plugins/AreaMap` ("Area Map") draws the walls and monsters too, plus markers on the large map for players, NPCs,
+`plugins/AreaMap` ("Area Map") draws the walls and monsters on the large map, plus markers on the large map for players, NPCs,
 chests, shrines, exits and anything else the game has an icon for. Things that stay put are remembered after they go out
 of range, until the area changes. Where the game has its own icon, only the label is added until the thing is out of
 range. A shrine or other game icon that stops being targetable is treated as used and dropped, and one whose icon changes
@@ -63,7 +62,8 @@ they have been on screen in that area instance. With a `data/targets.json` in Ra
 tile file are shown across the whole map from the start. Nothing is drawn over the checkpoint travel screen. Changes to shrines and game icons, transition destinations and
 spirits are recorded in
 `data/AreaMap.log`. Ordinary chests are off by
-default. Turn Map Overlay off while using it, or walls are drawn twice.
+default. It replaces Map Overlay: on its first run it takes over that plugin's wall colour, thickness and alignment
+where its own are still at their defaults, or all of its settings if only Map Overlay was drawing walls.
 
 Area Map also draws walkable routes on the large map: "Lines to zone transitions" (exits found so far, or named in
 `data/targets.json`) and "Paths to named places", where "Named place" picks one or all. "Also draw paths in the world"
@@ -72,7 +72,7 @@ shows the nearby part on the ground. Each destination has its own line colour, a
 To add a component: write `public sealed class Foo : EntityComponent` in `Entities/Components.cs`. `plugins/MonsterOverlay` is the example.
 
 `Entity.IsKnownFriendly` marks entities on the `KnownFriendlies` list (`Entities/KnownFriendlies.cs`), currently the
-Ravenous Swarm. They stay in the entity list, but Monster Overlay (bars, names, counts, alerts) and Map Overlay leave
+Ravenous Swarm. They stay in the entity list, but Monster Overlay (bars, names, counts, alerts) leaves
 them out.
 
 `Buffs.StatusEffects` lists an entity's effects (name, time left, charges, source id, flask slot), enriched with RePoE display name/description/category when `data/repoe/buffs.json` is loaded; `HasBuff(name)` and `GetBuff(name)` are shortcuts.
@@ -139,7 +139,7 @@ The Host loads whichever files exist at startup via `RePoEData` (loading makes n
 - A plugin that fails while loading is closed again (`Shutdown`), and the other plugins in its DLL still load.
 - `PluginLoader` supports optional `IPluginMetadata` (`PluginApiKind`, `PluginCapabilities`), automatic disable after 10 consecutive faults in `Tick` or in `Render`, counted separately (`IsDisabled`, `ResetFaults`, `ResetAllFaults`), runtime diagnostics (`GetDiagnostics` with `LastTickMs`/`MaxTickMs`/`LastRenderMs`/`MaxRenderMs`/`TotalFaults`/`LastError`, plus `ResetTimings`), and collectible in-memory hot-reload (`LoadFromCollectible`, `ReloadCollectible`) with shared-batch sibling assembly resolution for compat plugins.
 - `OverlayMenu` includes a sidebar plugin filter (when 4+ plugins are loaded) and a **Diagnostics** tab with live FPS, offset/game status, **Reload offsets**, **Reload plugins**, **Auto-reload** (debounced `plugins/` DLL watcher), **Reset timings**, per-plugin fault/timing table with **Reset** / **Reset all faults**, and a filterable **Recent Logs** viewer with **Copy logs** and **Clear logs**.
-- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `ItemOverlay` does the same and more, with prices (see "Item Overlay"); `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts and monster counts; `SamplePlugin` (Status Panel) shows character level, vitals, area name, level and hash, and entity counts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
+- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `ItemOverlay` labels and alerts on ground drops and shows item prices (see "Item Overlay"); `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts and monster counts; `SamplePlugin` (Status Panel) shows character level, vitals, area name, level and hash, and entity counts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
 - Effect types (`BuffKind`): 1 buff, 2 debuff, 4 flask, 5 hex, 13 herald, 14 mark, 17 charm, 18 no RePoE category. `IsDebuff` covers debuffs, hexes and marks. `BuffList` announces a type that is not listed, and its **Hide internal effects** setting hides effects marked invisible (flasks excepted).
 - Stateful / interactive plugin services (`PluginServices.cs`) are wired into `PluginContext` per plugin by `PluginLoader.CreatePluginContext`:
   - `Storage` (`PluginStorage`) — sandboxed local storage under `data/plugin-storage/<plugin>/` with atomic writes, JSON helpers, and path-traversal guards.
@@ -244,8 +244,14 @@ default 12x12 and 24x24 tabs are searched; turn on **Include other inventories**
 and forgets them when you change area) and press **Find guild stash tabs**. This scans memory for inventories outside your
 own list, so it may also include ones that are not guild tabs; results describe each by its size, most common item names and item count.
 The page shows how long the scan took. Press it again after opening more tabs or pages. **Show totals** lists how many of each
-item there are, among the matches or, with nothing typed, in every viewed tab. Nothing is read unless the page is open
-with something typed or totals switched on.
+item there are, among the matches or, with nothing typed, in every viewed tab.
+
+**Show values** (on by default) adds each result's value from poe.ninja, for the league chosen on the Settings tab, and a
+total: of the matches or, with nothing typed, of every viewed tab, split into guild scan tabs and your own tabs. With
+totals on, the most valuable items come first. Items with no price (rare and magic items among them) add nothing, and a
+unique that could be one of several counts at its lowest value. The guild total covers only the tabs and pages opened
+since the last area change and picked up by **Find guild stash tabs**. Nothing is read unless the page is open with
+something typed, or totals or values switched on.
 
 ## Leagues and prices
 
@@ -293,7 +299,17 @@ requested; lists saved earlier for other leagues stay on disk and are not refres
 
 Open the inventory once after starting the Host: the field that links a panel element to its item is found from the
 items you carry, and the plugin's settings show how many items are seen. Each item's place comes from the game, so no
-layout per stash tab type is needed. Reward and trade windows are not priced yet.
+layout per stash tab type is needed.
+
+### Other windows
+
+**Price items in other windows** (under **Other Windows**) draws price boxes, stars and the value popup on items in
+Ritual rewards, merchant, trade and other windows, found in the same way as in the panels. Windows that show only a kind
+of item, not a real item (the Currency Exchange may be one), are not expected to work. Worn gear and flasks shown on the
+screen are left alone. A newly opened window can take a second or two to be noticed.
+
+**Record window items** is for testing a window that shows no prices: with it open, press the button, then send
+`data/plugin-storage/Item Overlay/window-items.txt`. The game data pauses for a few seconds while it searches.
 
 ### Ground drops
 
@@ -311,7 +327,11 @@ the name on their label (the base name for rare and magic items). A part of a na
 Only items the game has loaded around you can be seen at first. With **Remember watched items**, a watched item keeps
 its label (marked "remembered") and line after you walk too far for the game to keep it loaded. It is forgotten on an
 area change, or when it is missing while you are within **Forget distance** of it, so one that someone else picked up
-stays marked until then. It replaces Loot Highlighter, so turn that one off.
+stays marked until then.
+
+It replaces Loot Highlighter. On its first run it takes over that plugin's settings if only Loot Highlighter was
+labelling drops; otherwise your Item Overlay choices stay, and it takes only the drop level, distance and maximum
+distance settings still at their defaults.
 
 **Show value** adds values to labels. Set **Minimum value** (for example `1ex`, `5c`, `1d` or `1div`) to watch priced
 items by value: stackables at or above it are watched (the whole stack counts), and uniques below it are not. A unique

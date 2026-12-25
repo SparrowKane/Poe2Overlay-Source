@@ -5,10 +5,15 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 - Always at the top of the list: general performance, compatibility, functionality and bug fixes.
 - Threat Warnings: ask for `data/ThreatWarnings.log`, tune the rules, add boss aids, then remove the log.
 - Stash Search: check unique item names in game.
+- Item Overlay price boxes are unreadable in the quad tab, above all on 1x1 items (owner, 2026-12-25). They must not be
+  wider or taller than the item's slot. Options: remove them there, or switch them off for now. Held for the next set of
+  changes after this one.
+- Item Overlay star: move it from the centre right to the bottom right of the item (owner, 2026-12-25). Held for the next
+  set of changes, together with the price boxes so the two do not collide.
 - Stash tab names (not read yet). The owner cannot rename tabs for now; a distinctive name would help find them in
   memory. Tab affinities can be changed, if useful.
-- Item Overlay, later from NinjaPricer: prices in Ritual, merchant, trade and Currency Exchange windows; sound alerts by
-  value; switches to skip pricing by item type; matching the league to the character; values in Stash Search results.
+- Item Overlay, later from NinjaPricer: sound alerts by value; switches to skip pricing by
+  item type; matching the league to the character. Prices in the Currency Exchange, if the other-window search misses it.
 - Check whether GGG has added PoE2 stash access to its web API (PoE1 only as of 2026-12-24). The owner's goal is full
   guild stash information, including its total value, without opening each tab. No caching of viewed tabs for now.
 - Item Overlay ground values: a baseline compared with the league's overall economy, if useful; the minimum is set by

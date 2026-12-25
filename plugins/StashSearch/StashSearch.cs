@@ -1,6 +1,8 @@
 using ImGuiNET;
 using Poe2Overlay.Core.Api;
+using Poe2Overlay.Core.Entities;
 using Poe2Overlay.Core.Game;
+using Poe2Overlay.Core.Pricing;
 
 namespace StashSearch;
 
@@ -12,6 +14,9 @@ public sealed class StashSearchSettings : ISettings
     // Lists how many of each item there are (of the matches, or of everything when nothing is typed).
     public ToggleNode ShowTotals { get; set; } = new(false);
 
+    [Menu("Show values", "Each result's value and the total, from poe.ninja prices for the league chosen on the Settings tab")]
+    public ToggleNode ShowValues { get; set; } = new(true);
+
     // For tabs that are not 12x12 or 24x24; may also list inventories that are not stash tabs.
     public ToggleNode IncludeOtherInventories { get; set; } = new(false);
 }
@@ -19,7 +24,7 @@ public sealed class StashSearchSettings : ISettings
 /// <summary>
 /// Read only: searches the items of the stash tabs the game holds (those viewed in game). A button also scans memory for
 /// tabs outside the player's own list, such as guild stash tabs. The search box and results
-/// are on the plugin's settings page, and nothing is read unless that page is open with something typed or totals switched on.
+/// are on the plugin's settings page, and nothing is read unless that page is open with something typed or totals switched on or values shown.
 /// </summary>
 public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
 {
@@ -32,7 +37,7 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
     private static readonly Results Empty = new("", Array.Empty<string>());
 
     // Searchable text per item, so each item's mods are read once while the page stays open.
-    private readonly Dictionary<(nint Address, string Path), (string Text, string Rarity, string UniqueName)> _items = new();
+    private readonly Dictionary<(nint Address, string Path), (string Text, Rarity Rarity, string Name, string UniqueName)> _items = new();
     private string _query = "";          // written by DrawSettings (UI thread), read by Tick
     private long _pageSeen;              // when the settings page was last drawn
     private volatile Results _results = Empty;
@@ -60,7 +65,8 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
 
         var terms = Volatile.Read(ref _query).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var totalling = Settings.ShowTotals.Value;
-        if ((terms.Length == 0 && !totalling) || Environment.TickCount64 - Interlocked.Read(ref _pageSeen) > 1000)
+        var valuing = Settings.ShowValues.Value;
+        if ((terms.Length == 0 && !totalling && !valuing) || Environment.TickCount64 - Interlocked.Read(ref _pageSeen) > 1000)
         {
             _items.Clear();
             _results = Empty;
@@ -73,8 +79,16 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
             return;
         }
 
+        // Prices are asked for only while the page is open with values on.
+        var prices = valuing ? PriceService.Shared : null;
+        prices?.Use();
+        var book = prices?.Prices ?? PriceBook.Empty;
+        valuing = book.DivineInEx > 0;
+
         var lines = new List<string>();
-        var totals = new Dictionary<string, long>(StringComparer.Ordinal);
+        var totals = new Dictionary<string, (long Count, double Value)>(StringComparer.Ordinal);
+        double ownValue = 0, guildValue = 0;
+        int priced = 0, unpriced = 0;
         int tabs = 0, searched = 0, pending = 0, matches = 0, budget = NewItemsPerTick;
         ReadExtra(data);
         var counted = new HashSet<nint>(); // an old copy of a tab must not count its items twice
@@ -90,10 +104,11 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
             {
                 if (!counted.Add(item.ItemEntityAddress)) continue;
 
-                // Totals of everything need no mods, so items are only examined when something is typed.
+                // Counting needs no item details, so items are only examined when something is typed or valued.
                 var rarity = "";
                 var unique = "";
-                if (terms.Length > 0)
+                ItemValue? value = null;
+                if (terms.Length > 0 || valuing)
                 {
                     var key = (item.ItemEntityAddress, item.Path);
                     if (!_items.TryGetValue(key, out var known))
@@ -104,25 +119,38 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
                         var mods = string.Join(' ', info.Mods.Select(m => $"{m.Id} {m.Name}"));
                         if (info.ArtPath.Length > 0 && info.UniqueName.Length == 0)
                             GameController.Log($"[stashsearch] no unique name for {item.DisplayName}, art {info.ArtPath}");
-                        known = ($"{info.UniqueName} {item.DisplayName} {info.BaseName} {info.RePoE?.ItemClass} {item.Path} {info.Rarity} {mods}", info.Rarity.ToString(), info.UniqueName);
+                        known = ($"{info.UniqueName} {item.DisplayName} {info.BaseName} {info.RePoE?.ItemClass} {item.Path} {info.Rarity} {mods}", info.Rarity,
+                            item.DisplayName.Length > 0 ? item.DisplayName : info.BaseName, info.UniqueName);
                         _items[key] = known;
                     }
 
                     searched++;
                     if (!terms.All(t => known.Text.Contains(t, StringComparison.OrdinalIgnoreCase))) continue;
-                    rarity = known.Rarity;
+                    rarity = known.Rarity.ToString();
                     unique = known.UniqueName.Length > 0 ? $"{known.UniqueName}, " : "";
+                    if (valuing) value = book.ValueOf(known.Name, known.UniqueName, known.Rarity == Rarity.Unique, item.StackSize);
                 }
                 else searched++;
 
                 matches++;
+                // An item that could be one of several uniques counts at its lowest value.
+                if (value is { } worth)
+                {
+                    priced++;
+                    if (found) guildValue += worth.Min;
+                    else ownValue += worth.Min;
+                }
+                else if (valuing) unpriced++;
+
                 if (totalling)
                 {
                     var name = item.DisplayName.Length > 0 ? item.DisplayName : item.Path;
-                    totals[name] = totals.GetValueOrDefault(name) + Math.Max(1, item.StackSize);
+                    var sum = totals.GetValueOrDefault(name);
+                    totals[name] = (sum.Count + Math.Max(1, item.StackSize), sum.Value + (value?.Min ?? 0));
                     continue;
                 }
-                if (matches > MaxLines) continue;
+                // With nothing typed and totals off, only the value of everything is wanted.
+                if (terms.Length == 0 || matches > MaxLines) continue;
 
                 var where = found ? label ??= Describe(inventory)
                     : carried ? "Carried"
@@ -130,17 +158,33 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
                         ? $"Tab position {inventory.InventoryId - FirstStashInventoryId + 1}"
                         : $"Inventory {inventory.InventoryId}";
                 var stack = item.StackSize > 1 ? $" x{item.StackSize}" : "";
-                lines.Add($"{where}, column {item.SlotX + 1}, row {item.SlotY + 1}: {unique}{item.DisplayName}{stack} ({rarity})");
+                lines.Add($"{where}, column {item.SlotX + 1}, row {item.SlotY + 1}: {unique}{item.DisplayName}{stack} ({rarity}){(value is { } shown ? $" - {book.FormatRange(shown)}" : "")}");
             }
         }
 
         if (totalling)
-            lines.AddRange(totals.OrderByDescending(t => t.Value).ThenBy(t => t.Key).Take(MaxLines).Select(t => $"{t.Value} x {t.Key}"));
+            lines.AddRange(totals.OrderByDescending(t => t.Value.Value).ThenByDescending(t => t.Value.Count).ThenBy(t => t.Key).Take(MaxLines)
+                .Select(t => $"{t.Value.Count} x {t.Key}{(t.Value.Value > 0 ? $" - {book.Format(t.Value.Value)}" : "")}"));
 
         var status = $"Matches: {matches}. Items searched: {searched}. Tabs with items: {tabs}.";
         if (pending > 0) status += $" Reading {pending} more.";
-        if ((totalling ? totals.Count : matches) > MaxLines) status += $" First {MaxLines} shown.";
+        if ((totalling ? totals.Count : terms.Length > 0 ? matches : 0) > MaxLines) status += $" First {MaxLines} shown.";
+        if (valuing)
+        {
+            var what = terms.Length > 0 ? "Value of matches" : "Total value";
+            status += $"\n{what}: {Worth(book, ownValue + guildValue)}" +
+                $"\nGuild scan tabs: {Worth(book, guildValue)}. Own tabs{(Settings.IncludeCarried.Value ? " and carried" : "")}: {Worth(book, ownValue)}." +
+                $"\nPriced: {priced}. No price: {unpriced}.";
+        }
+        else if (Settings.ShowValues.Value) status += $"\nValues: {PriceService.Shared?.Status ?? "prices are not available."}";
         _results = new(status, lines);
+    }
+
+    // The total in the usual unit, with Exalted Orbs beside it when that unit is larger.
+    private static string Worth(PriceBook book, double ex)
+    {
+        var text = book.Format(ex);
+        return text.EndsWith("ex", StringComparison.Ordinal) ? text : $"{text} ({PriceBook.Number(ex)}ex)";
     }
 
     private void StartScan()
@@ -228,7 +272,7 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
         {
             ImGui.TextUnformatted("Type a name, item type, rarity or mod. All words must match.");
             ImGui.TextUnformatted("Only tabs you have viewed in game can be searched.");
-            return;
+            if (!Settings.ShowValues.Value) return;
         }
 
         var results = _results;

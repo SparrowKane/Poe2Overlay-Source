@@ -69,10 +69,7 @@ public sealed partial class ItemOverlayPlugin
             var radius = slot * rolls.StarSize.Value / 100f / (2f * 0.951f);
             var inset = slot * 0.04f;
             // It sits above the price box where both are along the bottom.
-            var priced = shown.Item.Value is not null && !Settings.Style.BoxesAtTop.Value
-                && (shown.Left ? Settings.Stash.PriceBoxes.Value
-                    : shown.Item.Equipped ? Settings.Inventory.EquippedBoxes.Value
-                    : Settings.Inventory.PriceBoxes.Value);
+            var priced = shown.Item.Value is not null && !Settings.Style.BoxesAtTop.Value && BoxesOn(shown);
             // The box is its text and a 2 unit margin.
             var lift = priced ? PriceTextPixels(shown) * (NormalText + 2f) / NormalText : 0f;
             DrawStar(new Vector2(box.Right - inset - radius * 0.951f, box.Bottom - lift - inset - radius * 0.809f), radius, gold);

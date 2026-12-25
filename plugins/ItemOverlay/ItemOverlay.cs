@@ -20,6 +20,8 @@ public sealed partial class ItemOverlayPlugin : BaseSettingsPlugin<ItemOverlaySe
     public override void OnLoad()
     {
         if (!File.Exists(SettingsPath)) ImportOldSettings();
+        ImportLootHighlighter();
+        Settings.Windows.Record.OnPressed += () => _recordRequested = true;
     }
 
     public override void Tick()
@@ -29,6 +31,7 @@ public sealed partial class ItemOverlayPlugin : BaseSettingsPlugin<ItemOverlaySe
         _book = Settings.UsePrices.Value ? prices?.Prices ?? PriceBook.Empty : PriceBook.Empty;
         TickGround();
         TickPanels();
+        if (_recordRequested) RecordWindowItems();
     }
 
     public override void Render()
@@ -89,6 +92,41 @@ public sealed partial class ItemOverlayPlugin : BaseSettingsPlugin<ItemOverlaySe
         Settings.Enable.Value = dropsOn || rollsOn;
         Settings.Ground.Show.Value = dropsOn;
         Settings.PerfectRolls.Show.Value = rollsOn;
+    }
+
+    // Takes over from Loot Highlighter. Where Item Overlay was already labelling drops, its choices stay, and only
+    // label details still at their default are taken. The old file is renamed, so this happens once.
+    private void ImportLootHighlighter()
+    {
+        var path = Path.Combine(Path.GetDirectoryName(SettingsPath)!, "Loot Highlighter.json");
+        if (!File.Exists(path)) return;
+        using var old = ReadOld(path);
+        if (old is null) return;
+
+        var ground = Settings.Ground;
+        var takeAll = WasEnabled(old) && !(Settings.Enable.Value && ground.Show.Value);
+        var defaults = new GroundSettings();
+        foreach (var property in SettingsStore.Properties(typeof(GroundSettings)))
+        {
+            if (property.GetValue(ground) is not ISettingNode node || !old.RootElement.TryGetProperty(property.Name, out var value)) continue;
+            var detail = property.Name is nameof(GroundSettings.MaxDistance) or nameof(GroundSettings.ShowDropLevel)
+                or nameof(GroundSettings.ShowDistance);
+            var unchanged = Equals(node.ToJsonValue(), ((ISettingNode)property.GetValue(defaults)!).ToJsonValue());
+            if (takeAll || detail && unchanged) node.ReadJson(value);
+        }
+        if (takeAll)
+        {
+            Settings.Enable.Value = true;
+            ground.Show.Value = true;
+        }
+
+        SaveSettings();
+        if (!SettingsStore.Flush(2000)) return;
+        try { File.Move(path, path + ".imported", overwrite: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            GameController.Log($"[itemoverlay] could not rename {Path.GetFileName(path)}: {ex.Message}");
+        }
     }
 
     private JsonDocument? ReadOld(string path)
