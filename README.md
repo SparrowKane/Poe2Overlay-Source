@@ -139,7 +139,7 @@ The Host loads whichever files exist at startup via `RePoEData` (loading makes n
 - A plugin that fails while loading is closed again (`Shutdown`), and the other plugins in its DLL still load.
 - `PluginLoader` supports optional `IPluginMetadata` (`PluginApiKind`, `PluginCapabilities`), automatic disable after 10 consecutive faults in `Tick` or in `Render`, counted separately (`IsDisabled`, `ResetFaults`, `ResetAllFaults`), runtime diagnostics (`GetDiagnostics` with `LastTickMs`/`MaxTickMs`/`LastRenderMs`/`MaxRenderMs`/`TotalFaults`/`LastError`, plus `ResetTimings`), and collectible in-memory hot-reload (`LoadFromCollectible`, `ReloadCollectible`) with shared-batch sibling assembly resolution for compat plugins.
 - `OverlayMenu` includes a sidebar plugin filter (when 4+ plugins are loaded) and a **Diagnostics** tab with live FPS, offset/game status, **Reload offsets**, **Reload plugins**, **Auto-reload** (debounced `plugins/` DLL watcher), **Reset timings**, per-plugin fault/timing table with **Reset** / **Reset all faults**, and a filterable **Recent Logs** viewer with **Copy logs** and **Clear logs**.
-- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `DropAlert` does the same, names unidentified uniques and draws lines to watched items; `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts and monster counts; `SamplePlugin` (Status panel) shows character level, vitals, area name, level and hash, and entity counts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
+- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `ItemOverlay` does the same and more, with prices (see "Item overlay"); `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts and monster counts; `SamplePlugin` (Status panel) shows character level, vitals, area name, level and hash, and entity counts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
 - Effect types (`BuffKind`): 1 buff, 2 debuff, 4 flask, 5 hex, 13 herald, 14 mark, 17 charm, 18 no RePoE category. `IsDebuff` covers debuffs, hexes and marks. `BuffList` announces a type that is not listed, and its **Hide internal effects** setting hides effects marked invisible (flasks excepted).
 - Stateful / interactive plugin services (`PluginServices.cs`) are wired into `PluginContext` per plugin by `PluginLoader.CreatePluginContext`:
   - `Storage` (`PluginStorage`) — sandboxed local storage under `data/plugin-storage/<plugin>/` with atomic writes, JSON helpers, and path-traversal guards.
@@ -247,11 +247,51 @@ The page shows how long the scan took. Press it again after opening more tabs or
 item there are, among the matches or, with nothing typed, in every viewed tab. Nothing is read unless the page is open
 with something typed or totals switched on.
 
-## Drop alert
+## Leagues and prices
 
-`plugins/DropAlert` ("Drop alert", off until enabled) labels ground drops by rarity, currency and gem category and alerts on them.
-It only reads. Uniques are named from their art (`data/repoe/uniques.json`), so unidentified ones are named too, and
-uniques that share art show both names.
+Choose the **League** on the **Settings** tab. It applies to every plugin. **Current challenge league** follows
+poe.ninja's newest league; **Standard** and the other listed leagues can be chosen instead. The list is downloaded from
+poe.ninja while the Settings tab is open. After a change, a new league's prices arrive over a few minutes.
+
+One price client (`src/Poe2Overlay.Core/Pricing/PriceService.cs`) serves all plugins: `PriceService.Shared`. A plugin
+calls `Use()` each tick while it needs prices and reads `Prices`, which are in Exalted Orbs.
+
+Prices follow poe.ninja's rules (https://poe.ninja/docs/api): one request at a time at least 5 s apart, no more than 40
+an hour, each category at most hourly, cached on disk with conditional requests, and only while needed. Set **Contact
+for poe.ninja** (Settings tab) to how they can reach you. Every request is logged in `poeninja.log` under
+`data/plugin-storage/PoeNinja/`. A refusal (403, 429 or 503) is logged with its headers, message and recent request
+counts; requests then stop (5 minutes, doubling to 4 hours, or longer if the server asks) and are spaced further apart.
+poe.ninja also asks desktop apps to go through their own server; this program calls it directly.
+
+## Item overlay
+
+`plugins/ItemOverlay` ("Item overlay", off until enabled) draws what is known about items. It only reads. It replaces
+the Drop alert and Perfect rolls plugins and takes over their settings the first time it runs. Its settings are grouped
+in sections that open when clicked. **Use poe.ninja prices** switches all values on or off. Price displays follow
+NinjaPricer (https://github.com/exCore2/NinjaPricer).
+
+Values are written as `ex`, `c` or `d`. Green, pink and orange on purple mark values from 20, 50 and 500 ex; the limits
+and colors are under **Price boxes and value colors**. Priced: currency and other stackables (the whole stack), uniques,
+uncut gems and Lineage gems. Rare and magic items have no price. An unidentified unique's value is an estimate by name
+and base type, since its rolls are unknown.
+
+### Stash and inventory
+
+- **Price boxes**: a bar with the value across each priced item, along the bottom (or the top). `~` marks an item that
+  could be one of several uniques; the lowest value is shown. Inventory boxes can include equipped items.
+- **Value panel** (Stash): the total of what the left panel shows, in Exalted, Divine and Chaos Orbs, with the most
+  valuable entries. Only the open tab counts.
+- **Value panel** (Inventory): the total of the items you carry, while the inventory is open.
+- **Hovered item**: a popup with the value, value of each in a stack, possible unique names and the change over 7 days.
+
+Open the inventory once after starting the Host: the field that links a panel element to its item is found from the
+items you carry, and the plugin's settings show how many items are seen. Each item's place comes from the game, so no
+layout per stash tab type is needed. Reward and trade windows are not priced yet.
+
+### Ground drops
+
+Drops are labelled by rarity, currency and gem category, with alerts. Uniques are named from their art
+(`data/repoe/uniques.json`), so unidentified ones are named too, and uniques that share art show both names.
 
 A watched item gets an alert, a line from your character and, while it is off screen, a label at the screen edge.
 **Watch all uniques** watches every unique. **Watched items** adds any item at all, currency and equipment included, by
@@ -264,36 +304,23 @@ its label (marked "remembered") and line after you walk too far for the game to 
 area change, or when it is missing while you are within **Forget distance** of it, so one that someone else picked up
 stays marked until then. It replaces Loot highlighter, so turn that one off.
 
-**Use poe.ninja prices** adds values to labels (**Show value**), shown as `ex`, `c` or `d`. Set **Minimum value** (for
-example `1ex`, `5c`, `1d` or `1div`) to watch priced items by value: currency and other stackables at or above it are
-watched (the whole stack counts), and uniques below it are not. A unique with no price stays watched, and **Watched
-items** always are. An unidentified unique's value is an estimate by name and base type, since its rolls are unknown;
-uniques that share art show a range. Rare and magic items have no price.
+**Show value** adds values to labels. Set **Minimum value** (for example `1ex`, `5c`, `1d` or `1div`) to watch priced
+items by value: stackables at or above it are watched (the whole stack counts), and uniques below it are not. A unique
+with no price stays watched, and **Watched items** always are. With **Alert on currency drops** on, currency priced
+below **Minimum value** does not alert; currency without a price still does, and so do **Watched items**.
 
 Uncut gems (**Show uncut gems**) and Lineage support gems (**Show lineage gems**) are their own categories, apart from
-currency. A Lineage gem is only recognised once it has a price. Other support gems are labelled by their rarity and have
-no price. With **Alert on currency drops** on, currency priced below **Minimum value**
-does not alert; currency without a price still does, and so do **Watched items**.
+currency. A Lineage gem is only recognised once it has a price.
 
-Prices follow poe.ninja's rules (https://poe.ninja/docs/api): one request at a time at least 5 s apart, no more than 40
-an hour, each category at most hourly, cached on disk with conditional requests, and only while the plugin runs. Set
-**Contact for poe.ninja** to how they can reach you. Every request is logged in `poeninja.log` under
-`data/plugin-storage/`. A refusal (403, 429 or 503) is logged with its headers, message and recent request counts;
-requests then stop (5 minutes, doubling to 4 hours, or longer if the server asks) and are spaced further apart. poe.ninja
-also asks desktop apps to go through their own server; this plugin calls it directly.
+### Perfect rolls
 
-## Perfect rolls
-
-`plugins/PerfectRolls` ("Perfect rolls", off until enabled) draws a gold star in the bottom right corner of an identified
-unique with best rolls, sized to the item slots it is in (**Star size (% of a slot)**), where it is shown in the inventory, equipment or a stash. It only reads. Every explicit roll that can
-vary must be at the end of its range that is best for the player, using `data/repoe/mods.json`: the higher value except
-for stats such as costs, charges used, requirements and damage taken (`plugins/PerfectRolls/RollDirection.cs`).
-**Show on equipped items** (on by default) turns the star
-on equipped items, flasks and charms included, on or off. Implicit mods are not judged. The rolls of each unique judged are written to the console.
-
-Open the inventory once after starting the Host: the field that links a panel element to its item is found from the
-items you carry, and the plugin's settings show what was found. The temporary **Test star on uniques** switch stars
-every identified unique.
+A gold star in the bottom right corner of an identified unique with best rolls, sized to the item slots it is in
+(**Star size (% of a slot)**); it sits above the price box if there is one. Every explicit roll that can vary must be at
+the end of its range that is best for the player, using `data/repoe/mods.json`: the higher value except for stats such
+as costs, charges used, requirements and damage taken (`plugins/ItemOverlay/RollDirection.cs`). **Show on equipped
+items** turns the star on equipped items, flasks and charms included, on or off. Implicit mods are not judged. The rolls
+of each unique judged are written to the console. The temporary **Test star on uniques** switch stars every identified
+unique.
 
 ## Window scaling
 

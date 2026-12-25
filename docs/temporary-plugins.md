@@ -26,4 +26,4 @@ Functions now covered by a hybrid plugin.
 | Temporary plugin | Function | Covered by | Whole plugin? |
 | --- | --- | --- | --- |
 | `MapOverlay` | Walls and living monsters on the large map | `AreaMap` (Area map) | Yes |
-| `LootHighlighter` | Ground drop names by rarity and currency, with drop level and distance; drop alerts | `DropAlert` (Drop alert) | Yes |
+| `LootHighlighter` | Ground drop names by rarity and currency, with drop level and distance; drop alerts | `ItemOverlay` (Item overlay) | Yes |

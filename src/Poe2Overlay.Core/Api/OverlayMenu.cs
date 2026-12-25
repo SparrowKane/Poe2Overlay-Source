@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Reflection;
 using ImGuiNET;
 using Poe2Overlay.Core.Plugins;
+using Poe2Overlay.Core.Pricing;
 
 namespace Poe2Overlay.Core.Api;
 
@@ -37,6 +38,14 @@ public sealed class CoreSettings
 
     [Menu("Reference height", "Window height your panel settings were made for. 0 takes the monitor's height.")]
     public RangeNode<int> ReferenceHeight { get; set; } = new(0, 0, 4320);
+
+    [Menu("League", "The league that prices and other league data are taken from, for every plugin")]
+    public ListNode League { get; set; } = new(PriceService.CurrentLeague);
+
+    [Menu("Contact for poe.ninja", "Sent with each price request so poe.ninja can reach you")]
+    public TextNode PriceContact { get; set; } = new(PriceService.DefaultContact);
+
+    public bool PriceSettingsImported { get; set; }
 
     // Remembered window state. Plain properties are saved but not drawn in the menu.
     public string SelectedTab { get; set; } = ""; // plugin name, or empty for the Settings tab
@@ -144,6 +153,45 @@ public sealed class OverlayMenu
         _log = log;
         _corePath = Path.Combine(dataDirectory, "settings", "Core.json");
         _core = SettingsStore.Load<CoreSettings>(_corePath, log);
+        if (!_core.PriceSettingsImported) ImportPriceSettings(Path.Combine(dataDirectory, "settings", "Drop alert.json"));
+        _prices = PriceService.Start(dataDirectory, log);
+        _prices.Configure(_core.League.Value, _core.PriceContact.Value);
+    }
+
+    private readonly PriceService _prices;
+
+    // The league and contact were Drop alert's settings before they applied to every plugin.
+    private void ImportPriceSettings(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+                if (doc.RootElement.TryGetProperty("League", out var league) && league.GetString() is { Length: > 0 } name)
+                    _core.League.Value = name.Trim();
+                if (doc.RootElement.TryGetProperty("Contact", out var contact) && contact.GetString() is { Length: > 0 } text)
+                    _core.PriceContact.Value = text;
+            }
+            _core.PriceSettingsImported = true;
+        }
+        catch (Exception ex) { _log($"[menu] could not bring over the league setting: {ex.Message}"); }
+    }
+
+    // Fills the drop-down, keeping a saved league that is not (or not yet) in the list.
+    private void UpdateLeagueChoices()
+    {
+        _prices.WantLeagues();
+        var choices = new List<string> { PriceService.CurrentLeague };
+        choices.AddRange(_prices.Leagues);
+        var chosen = _core.League.Value;
+        if (chosen.Length > 0)
+        {
+            var match = choices.FirstOrDefault(c => c.Equals(chosen, StringComparison.OrdinalIgnoreCase));
+            if (match is null) choices.Add(chosen);
+            else _core.League.Value = match;
+        }
+        _core.League.Values = choices;
     }
 
     public bool IsOpen => _open;
@@ -286,7 +334,10 @@ public sealed class OverlayMenu
                     ImGui.Separator();
                     ImGui.Spacing();
                     ImGui.PushID("core");
+                    UpdateLeagueChoices();
                     SettingsUi.Draw(_core);
+                    _prices.Configure(_core.League.Value, _core.PriceContact.Value);
+                    ImGui.TextDisabled(_prices.Status);
                     ImGui.Spacing();
                     ImGui.TextDisabled(HudScale.Status);
                     ImGui.TextDisabled($"Overlay is running at {ImGui.GetIO().Framerate:0} FPS");

@@ -238,6 +238,8 @@ public sealed class GameController
             repoe)
         {
             ArtPath = art,
+            DisplayName = baseComponent?.DisplayName ?? string.Empty,
+            StackSize = item.GetComponent<Poe2Overlay.Core.Entities.Components.Stack>()?.Size ?? 0,
             UniqueName = art.Length > 0 && RePoEData.TryGetUniqueName(art, out var unique) ? unique : string.Empty,
         };
     }

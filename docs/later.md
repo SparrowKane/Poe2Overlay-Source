@@ -7,17 +7,12 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 - Stash search: check unique item names in game.
 - Stash tab names (not read yet). The owner cannot rename tabs for now; a distinctive name would help find them in
   memory. Tab affinities can be changed, if useful.
-- Stash pricing: chosen as the next task (2026-12-25), not started. See `docs/handoff.md`.
+- Item overlay, later from NinjaPricer: prices in Ritual, merchant, trade and Currency Exchange windows; sound alerts by
+  value; switches to skip pricing by item type; matching the league to the character; values in Stash search results.
 - Check whether GGG has added PoE2 stash access to its web API (PoE1 only as of 2026-12-24). The owner's goal is full
   guild stash information, including its total value, without opening each tab. No caching of viewed tabs for now.
-- Drop alert values: first version built (2026-12-25). Still wanted: a baseline compared with the league's overall
-  economy, if useful; a minimum is set by hand for now. Values are written like `24ex`, `24c`, `24d` or `24div`.
-- Perfect rolls plugin (built 2026-12-25; star look and size confirmed; judging awaits a
-  perfect-roll unique, and the equipped toggle a check): stars uniques with the best rolls in the
-  inventory and stash. Moved off Drop alert's ground labels at the owner's request.
-- Prices from poe.ninja: check whether this is possible here, as NinjaPricer did for PoE1 on ExileApi. Wanted: the
-  Economy data, pages of the form `https://poe.ninja/poe2/economy/<league>/<category>`; league now
-  `conquerorsofwraeclast`; categories such as `currency`, `fragments`, `essences`, `idols`.
+- Item overlay ground values: a baseline compared with the league's overall economy, if useful; the minimum is set by
+  hand for now. Perfect rolls judging awaits a perfect-roll unique.
 - Check what information can be accessed for the Currency Exchange and for player shop tabs.
 - Like HighlightedItems (PoE1 ExileApi): move all inventory items into the stash tab being viewed, with a toggle to
   ignore any chosen inventory slot; if possible also into the guild stash tab being viewed. It sends input, so it goes
@@ -30,14 +25,14 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 - In a hideout, run `state` and check that the `WorldArea` id starts with `Hideout` (used by `IsHideout` and `IsPeaceful`). No hideout access on 2026-12-23.
 - Check the console's `glory` command in game (current Glory against the skill icons; see `docs/glory-notes.md`). Required Glory can be added once that works. The owner could not test it on 2026-12-23.
 - Input Limiter in game: the settings page says it is counting input and watching the game log; the kick line is in the PoE2 `logs/Client.txt` (seen so far only in PoE1 reports); after a real kick, the warning counts look right.
-- Plugin candidates suggested after the map plugin, not yet approved: NinjaPricer with Loot highlighter; HealthBars
+- Plugin candidates suggested after the map plugin, not yet approved: HealthBars
   against Monster overlay; PickIt (the sender cannot move the mouse).
 
 - Look into adding controller support (owner, 2026-12-24). The controller layout puts some panels elsewhere in the UI.
 
 - Remind the owner: after meeting an Azmerian Spirit, send `data/AreaMap.log` (needed for spirit labels).
 
-- Remove the temporary **Test star on uniques** switch in Perfect rolls once the equipped toggle and the
+- Remove the temporary **Test star on uniques** switch in Item overlay once the equipped toggle and the
   perfect-roll judging have been checked in game.
 
 ## Ideas

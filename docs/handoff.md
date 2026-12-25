@@ -2,24 +2,28 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-25. Delivered as `Poe2Overlay-equipped-toggle.zip`. The session stopped here.
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-item-overlay.zip`.
 
 ## Start here
 
-1. **Next task, chosen by the owner: stash pricing** (see "Next task" below). No code for it has been written yet.
-2. Perfect rolls: new **Show on equipped items** toggle (`-equipped-toggle`), not yet checked in game. To check it, turn
-   on **Test star on uniques** and switch the toggle with the inventory open.
-   Confirmed (owner): star shape, size and position are fine; stash search totals are accurate, including split stacks.
-   Still unconfirmed: whether the right items are judged perfect (the owner has no perfect-roll unique yet).
-3. The owner's built copy `config/offsets.json` (`build-20261224-041714`) is newer than the source copy in
+1. **Item overlay** (`plugins/ItemOverlay`) replaces Drop alert and Perfect rolls (owner approved the merge). New, none
+   checked in game: league choice on the Settings tab, the shared price client in Core, stash and inventory price boxes,
+   value panels, hover popup, collapsible settings sections, and import of the old settings and price cache. Not yet built
+   by the owner.
+2. To check in game: boxes line up in normal, quad and special tabs (currency and others) and the guild stash; the left
+   panel total matches the tab; the popup follows the mouse; boxes against the game's own item description; 7-day change
+   looks right; frame and tick times with a full quad tab; Standard can be chosen and gets prices.
+3. Still unconfirmed from before: the **Show on equipped items** star toggle, and whether the right items are judged
+   perfect. Confirmed (owner): star look and size; stash search totals.
+4. The owner's built copy `config/offsets.json` (`build-20261224-041714`) is newer than the source copy in
    `gameVersion` only.
-4. The owner's `verify-history.txt`, sent separately (latest run 2026-12-24 20:06, no failures), is newer than the source
+5. The owner's `verify-history.txt`, sent separately (latest run 2026-12-24 20:06, no failures), is newer than the source
    copy's.
-5. Owner's rule for perfect rolls: whatever is best for the player (most benefit, least detriment). Niche builds that
-   want the opposite are left for now. The owner agreed to keep conversions, life costs and trap duration as higher is
-   better.
+6. Owner's rule for perfect rolls: whatever is best for the player. The owner agreed to keep conversions, life costs and
+   trap duration as higher is better.
+7. Owner's direction: displays mimic NinjaPricer; similar functions live in one hybrid plugin (see `AGENTS.md`).
 
-## Drop alert: checked in game
+## Ground drops: checked in game (as Drop alert, before the merge)
 
 Confirmed (owner): unique names, lines, remembered labels, clearing on pickup, values on currency, uniques, uncut gems
 and Lineage gems, watched non-unique items with **Watch all uniques** off, and no currency alert below **Minimum value**.
@@ -55,14 +59,7 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 
 ## Next task
 
-**Stash pricing** (owner, 2026-12-25): put poe.ninja values on Stash search results and totals. Exact display is not
-agreed yet, so propose it and ask before building.
-
-- Prices and the rate-limited client are in `plugins/DropAlert/PoeNinja.cs`. Stash search must share those prices and
-  request limits, not run a second client; how to share them is open.
-- Priced so far (see `README.md`): currency and stackables, uniques (estimates when unidentified), uncut gems and
-  Lineage gems. Rare and magic items have no price.
-- Only tabs viewed in game (and guild tabs found by the scan) are known, so any total value covers those only.
+Not chosen. First fix what the in-game checks above turn up. `docs/later.md` lists what is left from NinjaPricer.
 
 ## Earlier state still worth knowing
 

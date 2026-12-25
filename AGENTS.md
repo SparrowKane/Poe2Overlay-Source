@@ -82,6 +82,22 @@ Every new or changed plugin drawing must scale with the game window (see "Window
 - Multiply by `HudScale.Ratio` any pixel value that no scope covers (line thickness, offsets), and anything passed to
   ImGui directly as a size, position or draw-list call.
 
+## Leagues and prices
+
+- Anything that depends on the league (prices, economy or other league data) uses the league chosen on the Settings
+  tab. Plugins do not have their own league setting.
+- Prices come from `PriceService.Shared` in `Poe2Overlay.Core.Pricing`. Do not add a second poe.ninja client. New kinds
+  of poe.ninja data go into that client, under its request limits.
+
+## One plugin per kind of function
+
+- Keep the plugin list small. Before creating a plugin, check whether an existing one covers a similar function, and
+  extend it or merge the two into one hybrid plugin. This applies to all plugins, not only temporary ones.
+- What is drawn on or about items belongs in Item overlay (`plugins/ItemOverlay`): stash, inventory, reward, trade and
+  other windows. The same information looks the same everywhere, using its shared value colors and price box style.
+- Group a plugin's settings into collapsible sections (`[Submenu(CollapsedByDefault = true)]` on a nested class) once it
+  has more than one area. When settings are moved or plugins merged, carry the saved values over.
+
 ## Temporary testing plugins
 
 `docs/temporary-plugins.md` lists the "Temporary Testing Plugins", what each one does, and what is marked for removal.
@@ -129,6 +145,7 @@ Use these for useful information whenever possible:
 - GameHelper: https://github.com/MordWraith/Gamehelper
 - ExileApi-Compiled: https://github.com/exApiTools/ExileApi-Compiled
 - ExileCore2: https://github.com/exCore2/ExileCore2
+- NinjaPricer (price displays; Item overlay mimics it): https://github.com/exCore2/NinjaPricer
 - PoE2DB: https://poe2db.tw/us/
 - Path of Exile 2 wiki: https://www.poe2wiki.net/
 - Official patch notes: https://pathofexile2.com/community/patch-notes/new (needs JavaScript; if it cannot be read,
