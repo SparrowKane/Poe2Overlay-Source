@@ -65,6 +65,8 @@ public sealed class MemoryReader
     public Vector2? GetWindowSize() => _game.GetWindowSize() is { } size ? new Vector2(size.Width, size.Height) : null;
 
     /// <summary>True when the address lies inside the game's main module (code and read-only data such as vtables).</summary>
+    internal GameProcess Game => _game;
+
     public bool IsInMainModule(nint address) => address >= _game.BaseAddress && address < _game.BaseAddress + _game.ModuleSize;
 
     /// <summary>A raw block of any size, or null if it cannot all be read.</summary>

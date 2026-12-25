@@ -2,31 +2,47 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-24 (owner's break). Delivered as `Poe2Overlay-handoff.zip` (only this file and `docs/later.md`).
+Last updated: 2026-12-24. Delivered as `Poe2Overlay-handoff.zip` (notes only). Work is paused here at the owner's request.
+
+## Start here
+
+1. GitHub was at `0677e5f` when work paused. It lacks everything delivered since, in this order: `-stash-search`,
+   `-update-all`, `-tab-position`, `-totals-guild-scan`, `-guild-search` and this handoff. The owner applied and ran
+   them locally. Before changing code, check whether GitHub has been updated; if not, ask the owner to upload it or
+   send the changed files. Do not build on the old copy.
+2. Changed since `0677e5f`: `AGENTS.md`, `Poe2Overlay.slnx`, `README.md`, `docs/handoff.md`, `docs/later.md`,
+   `plugins/StashSearch/` (new), `plugins/StashProbe/` (removed), `scripts/update-all.ps1` (new),
+   `ServerDataReader.cs`, `MemoryReader.cs`, the Host's `Program.cs`, and the owner's stamped `config/offsets.json`
+   (`build-20261224-041714`; do not overwrite it with an older copy).
 
 ## Where things stand
 
-- GitHub `ef70cc8` has everything up to and including `Poe2Overlay-flask-clean.zip`.
-- Applied locally (the owner ran them) but not on GitHub at this time: `Poe2Overlay-threat-warnings.zip`,
-  `-threat-warnings-fix.zip` and `-stash-probe.zip` (`plugins/ThreatWarnings/`, `plugins/StashProbe/`,
-  `Poe2Overlay.slnx`, `README.md`). Ask whether the owner has uploaded them before editing.
-- Threat warnings: own rules from RePoE mod ids (ThreatSense and DangerousEffects have no license file); effect radius
-  is not read. The owner is playing with its log on; in-game feedback and `data/ThreatWarnings.log` are still to come.
-- Stash probe, result of the owner's run (2026-12-24, 14:44 to 14:51): when the left panel opened, inventory 165
-  (12x12, 5 items: Stocky Mitts, Jade Amulet, Stoic Sceptre among them) appeared, then 166, 167 and 168 (12x12, 0 items)
-  about 0.5 to 1.5 s apart, which looks like one per tab clicked. Later openings added and changed nothing. So
-  character stash tabs very likely show up in the server data inventories once viewed (not yet matched against what the
-  tabs really hold). The log does not say whether the guild stash was opened; ask. Fallback for reading the open tab:
-  the UI tree, as GameHelper2's LootValue does (no license file).
-- Map plugin: steps 1 and 2 done, drawings confirmed accurate, a colour per route. Azmerian Spirit labels still wait
-  for their paths from `data/AreaMap.log`. The repository's `data/targets.json` is for reference only.
-- Auto flask: confirmed working, chat pause fixed, amounts verified (mana 226 includes a belt's 37%), queue verified.
-  The owner dropped ReAgent-style rules for now.
+- Stash search: character tabs work. Ids follow tab position, not the tab (tab "1" was 165 first and 167 third), so
+  results say "Tab position N" (id - 164), confirmed after moving the tab. Tab folders are untested.
+- Guild stash: **Find guild stash tabs** works. It found 18 inventories outside the player's list; 301 items in 19 tabs
+  were searched. `Straw Sandals unique` found one match (24x24, column 23, row 23) and `ruby` found 30, all in one
+  24x24. The owner did not say whether columns and rows match the game; ask.
+- That 24x24 is guild tab "4", 12th of 16 guild tabs (it holds the named uniques and jewels). Results call it "Found tab
+  17": the numbers are address order, not tab position, and may differ between scans.
+- 18 found is more than the 16 guild tabs, so some are not separate tabs (special tabs may use several inventories, or
+  there are old copies). Not yet known which.
+- Unique items match by base name only: Luminous Pace (Straw Sandals), Splinterheart (Recurve Bow), Calgyra's Arc
+  (Ornate Buckler), Wings of Caelyn (Rusted Greathelm), Lochtonial Caress (Tempered Mitts) are in tab "4".
+- Totals (**Show totals**): delivered, not yet confirmed against in-game stack counts.
+- Performance log of 2026-12-24 to 19:09: no slow plugin or core lines from searching. Each scan took about 30 seconds
+  and wrote hundreds of `memory: one read of 4194304 bytes` lines (about 33 ms each, on the scan's own thread).
+- Tab names are not read. The owner cannot rename tabs for now but can set affinities (Currency, Delirium, Essence,
+  Fragment, Waystone, Breach, Unique, Flask, Gem, Augment, Expedition, Ritual, Abyss, Relics).
+- Threat warnings: own rules from RePoE mod ids; effect radius is not read. The log received covers only town.
+- Map plugin: steps 1 and 2 done. No Azmerian Spirit entries in `AreaMap.log` yet, so their labels wait.
+- Auto flask: confirmed working. The owner dropped ReAgent-style rules for now.
+- `scripts/update-all.ps1`: confirmed working.
 
 ## Next task
 
-Stash access. Confirm with the owner whether 165 to 168 match their tabs and whether the guild stash was opened, then
-ask what they want to do with it (search, pricing, totals). Remove `plugins/StashProbe` once answered.
+Ask the owner what to do next. Open stash items, suggested order: confirm positions and totals; shorten the scan and
+keep its reads out of the performance log; name or group guild results better; remove `invscan`; unique item names;
+tab names; pricing.
 
 ## Earlier state still worth knowing
 

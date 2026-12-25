@@ -223,11 +223,27 @@ taken and the names of the settings that changed.
 
 At startup the Host compares the downloaded RePoE files and `data/schema/_Core.gql` with their online copies, and checks both GameHelper repositories for new `GameOffsets` commits. It only notifies. The first check records the current commits without reporting them, so run `scripts/compare-offsets.ps1` once to see existing differences. Type `updates` to check again, `updates seen` to accept the new commits, or start with `--no-update-check` to skip.
 
+`scripts/update-all.ps1` runs every other `.ps1` script in `scripts/` (currently the offset comparison and the schema and
+RePoE downloads), including ones added later, and lists any that failed.
+
 `compare-offsets.ps1` writes `docs/offset-diff.txt` and changes no source. When the running game no longer matches the build recorded by `stamp`, the Host warns and runs `verify` once your character can be read.
 
 ## Plugin gate
 
 Plugins are not loaded until `verify` has passed with no failures for the current game build, `offsets.json` and `GameOffsets.dll`. The Host runs `verify` once your character can be read; after a fix, type `verify` again. A pass is stored in `data/verified-build.txt` and loads the plugins. Reloading changed offsets while the Host runs unloads the plugins until `verify` passes again. Only the most recent pass is remembered; reloading that exact version loads them again. Skipped checks do not count as failures. Source and GameHelper update notices do not lock anything. To skip the gate once, start with `--no-plugin-gate`; to remove it, set `RequireVerifiedBuild` to false in `Program.cs`.
+
+## Stash search
+`plugins/StashSearch` ("Stash search", off until enabled) searches the items in your stash tabs. It only reads. Open
+its page in the settings window and type; every word must appear in the item's name, base type, path, rarity, mod ids
+or affix names. It does not search the stat text shown on an item, or unique and rare item names. Each result gives the
+tab's position in the stash (counted from the first tab, worked out from the inventory id; tab folders are untested),
+column and row. Only tabs viewed in game are known, and guild stash tabs are not in the
+game's list of your inventories. By
+default 12x12 and 24x24 tabs are searched; turn on **Include other inventories** if a tab is missing. For the guild stash, view its tabs and press **Find guild stash tabs**. This scans memory for inventories outside your
+own list, so it may also include ones that are not guild tabs; results show them as "Found tab N" with the tab's size.
+Press it again after changing areas or viewing more tabs. **Show totals** lists how many of each
+item there are, among the matches or, with nothing typed, in every viewed tab. Nothing is read unless the page is open
+with something typed or totals switched on.
 
 ## Window scaling
 
@@ -274,6 +290,7 @@ mods [hexaddr]        BaseItemType, granted skills and decoded mods on hovered e
     reloadoffsets         reload config/offsets.json at runtime without restarting
     serverdata            local player ServerData, inventories, and items (with RePoE, stack, charges)
     inventory [id]        same as serverdata, optionally filtered to one inventory id
+    invscan               temporary: scan memory for all inventories, saved to data/InventoryScan.log
     inspect <mode>        live component checks: worlditems | shrines | portals | actor | monoliths | doors
     uihover [sec]         scan InGameState for UI-hover candidates while hovering an inventory item or loot label
     repoe [area|item|buff <id>]  inspect loaded offline RePoE PoE2 data
