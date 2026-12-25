@@ -2,24 +2,27 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-24. Delivered as `Poe2Overlay-session-handoff.zip` (notes only). The owner ended the session here.
+Last updated: 2026-12-24. Delivered as `Poe2Overlay-drop-prices.zip`.
 
 ## Start here
 
-1. **First task:** the unidentified unique drop test below.
-2. GitHub was at `da3d6bf`. It lacks `-scan-speed`, `-stash-labels`, `-unique-names` and these notes, in that order.
-   The owner ran the first two; `-unique-names` is not yet reported applied. Before changing code, check whether GitHub
-   has been updated; if not, ask the owner to upload it or send the changed files.
-3. The owner's `config/offsets.json` (`build-20261224-041714`) is newer than `da3d6bf`'s in `gameVersion` only.
+1. **First task:** check Drop alert's position memory in game (below).
+2. The owner applied `-drop-alert`. The owner supplied a zip of the local source on 2026-12-24 with `-scan-speed`, `-stash-labels` and `-unique-names`
+   present. GitHub may still be behind; check before changing code.
+3. The owner's built copy `config/offsets.json` (`build-20261224-041714`) is newer than the source copy in
+   `gameVersion` only.
 
-## First task: do unidentified uniques expose their art?
+## First task: check Drop alert prices in game
 
-Ask the owner to leave a dropped, unidentified unique on the ground (a cheap one is fine) and type `inspect worlditems`
-in the Host console, then send that item's line. The command already exists. The line should show `art=<file>.dds`.
-Compare the file name with `data/repoe/uniques.json` (from `-unique-names`; for example `Headhunter.dds`,
-`BirthrightBuckle.dds`, `Byrnabas.dds`), and have the owner identify the item to confirm the name. If it matches, the
-drop alert in `docs/later.md` is feasible. If there is no `art=` or it is the base item's art, look into why first.
-Also ask whether unique names now show in Stash search (never confirmed in game).
+Confirmed in game (owner): unique names, lines, remembered labels and clearing on pickup. Not yet reported: a non-unique
+in **Watched items**, **Watch all uniques** off, and all of the new poe.ninja prices (`plugins/DropAlert/PoeNinja.cs`).
+
+- Open Drop alert's settings: the status line should show the league and priced counts after a few minutes.
+- Drop currency and a unique: values in brackets. Set **Minimum value** above and below them.
+- If anything is wrong, ask for `data/plugin-storage/Drop alert/poeninja.log` (or the folder it is in).
+
+Data format checked against the owner's `leagues`, `Currency` and `UniqueWeapons` responses of 2026-12-25; the other
+categories are assumed to match. Runeforged and Runemastered bases have their own prices.
 
 ## Where things stand
 
@@ -35,7 +38,7 @@ Also ask whether unique names now show in Stash search (never confirmed in game)
   again. Waystone tab: tiers 1-16, 6 pages of 12x8 each. Fragment tab: Fragments, Tablets, Trials.
 - Found results are labelled by size, two most common item names and item count (memory order changed between scans:
   "Found tab 17" later read 21). Seen working in game.
-- Unique names come from RenderItem art and `data/repoe/uniques.json`; not yet checked in game. A unique with no match
+- Unique names come from RenderItem art and `data/repoe/uniques.json`; confirmed in game (Dionadair). A unique with no match
   is logged with its art path (`[stashsearch] no unique name`). Test items: Luminous Pace (Straw Sandals), Splinterheart (Recurve Bow), Calgyra's Arc
   (Ornate Buckler), Wings of Caelyn (Rusted Greathelm), Lochtonial Caress (Tempered Mitts) are in tab "4".
 - Totals (**Show totals**): delivered, not yet confirmed against in-game stack counts.
@@ -50,9 +53,8 @@ Also ask whether unique names now show in Stash search (never confirmed in game)
 
 ## Next task
 
-The drop test above, then ask the owner what to do next. New ideas from this session are in `docs/later.md`: drop
-alert, poe.ninja prices, Currency Exchange and shop tab access, moving inventory items to the stash. Still open for
-stash search: confirm unique names and totals in game.
+The price checks above, then ask the owner. Ideas are in `docs/later.md` (perfect-roll marker among them). Still open
+for stash search: confirm totals in game.
 
 ## Earlier state still worth knowing
 

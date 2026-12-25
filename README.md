@@ -139,7 +139,7 @@ The Host loads whichever files exist at startup via `RePoEData` (loading makes n
 - A plugin that fails while loading is closed again (`Shutdown`), and the other plugins in its DLL still load.
 - `PluginLoader` supports optional `IPluginMetadata` (`PluginApiKind`, `PluginCapabilities`), automatic disable after 10 consecutive faults in `Tick` or in `Render`, counted separately (`IsDisabled`, `ResetFaults`, `ResetAllFaults`), runtime diagnostics (`GetDiagnostics` with `LastTickMs`/`MaxTickMs`/`LastRenderMs`/`MaxRenderMs`/`TotalFaults`/`LastError`, plus `ResetTimings`), and collectible in-memory hot-reload (`LoadFromCollectible`, `ReloadCollectible`) with shared-batch sibling assembly resolution for compat plugins.
 - `OverlayMenu` includes a sidebar plugin filter (when 4+ plugins are loaded) and a **Diagnostics** tab with live FPS, offset/game status, **Reload offsets**, **Reload plugins**, **Auto-reload** (debounced `plugins/` DLL watcher), **Reset timings**, per-plugin fault/timing table with **Reset** / **Reset all faults**, and a filterable **Recent Logs** viewer with **Copy logs** and **Clear logs**.
-- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts and monster counts; `SamplePlugin` (Status panel) shows character level, vitals, area name, level and hash, and entity counts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
+- `BaseSettingsPlugin<TSettings>` exposes `Storage` (`PluginStorage`) and `Notifier` (`PluginNotifier`) from `OnLoad` onward. Built-in plugins: `XpBar` includes rolling XP/hour, time-to-level, session XP, and a reset button; `BuffList` supports opt-in low-time flask and wildcard-matched buff alerts (`alerts` in `data/BuffList.json`); `LootHighlighter` highlights ground drops by rarity/currency with opt-in drop alerts; `DropAlert` does the same, names unidentified uniques and draws lines to watched items; `MinionTracker` shows active deployed entities grouped by skill name with optional drop alerts; `MonsterOverlay` highlights rare/unique monsters with optional proximity alerts and monster counts; `SamplePlugin` (Status panel) shows character level, vitals, area name, level and hash, and entity counts; `GrantedSkillsOverlay` lists the skills your equipped items grant, with levels.
 - Effect types (`BuffKind`): 1 buff, 2 debuff, 4 flask, 5 hex, 13 herald, 14 mark, 17 charm, 18 no RePoE category. `IsDebuff` covers debuffs, hexes and marks. `BuffList` announces a type that is not listed, and its **Hide internal effects** setting hides effects marked invisible (flasks excepted).
 - Stateful / interactive plugin services (`PluginServices.cs`) are wired into `PluginContext` per plugin by `PluginLoader.CreatePluginContext`:
   - `Storage` (`PluginStorage`) — sandboxed local storage under `data/plugin-storage/<plugin>/` with atomic writes, JSON helpers, and path-traversal guards.
@@ -246,6 +246,36 @@ own list, so it may also include ones that are not guild tabs; results describe 
 The page shows how long the scan took. Press it again after opening more tabs or pages. **Show totals** lists how many of each
 item there are, among the matches or, with nothing typed, in every viewed tab. Nothing is read unless the page is open
 with something typed or totals switched on.
+
+## Drop alert
+
+`plugins/DropAlert` ("Drop alert", off until enabled) labels ground drops by rarity and currency and alerts on them.
+It only reads. Uniques are named from their art (`data/repoe/uniques.json`), so unidentified ones are named too, and
+uniques that share art show both names.
+
+A watched item gets an alert, a line from your character and, while it is off screen, a label at the screen edge.
+**Watch all uniques** watches every unique. **Watched items** adds any item at all, currency and equipment included, by
+name or part of a name, separated by commas; turn **Watch all uniques** off to watch only the list. List other items by
+the name on their label (the base name for rare and magic items). A part of a name matches everything containing it, so
+`Orb` matches every orb. With a list, a unique that cannot be named counts as watched.
+
+Only items the game has loaded around you can be seen at first. With **Remember watched items**, a watched item keeps
+its label (marked "remembered") and line after you walk too far for the game to keep it loaded. It is forgotten on an
+area change, or when it is missing while you are within **Forget distance** of it, so one that someone else picked up
+stays marked until then. It replaces Loot highlighter, so turn that one off.
+
+**Use poe.ninja prices** adds values to labels (**Show value**), shown as `ex`, `c` or `d`. Set **Minimum value** (for
+example `1ex`, `5c`, `1d` or `1div`) to watch priced items by value: currency and other stackables at or above it are
+watched (the whole stack counts), and uniques below it are not. A unique with no price stays watched, and **Watched
+items** always are. An unidentified unique's value is an estimate by name and base type, since its rolls are unknown;
+uniques that share art show a range. Rare and magic items have no price.
+
+Prices follow poe.ninja's rules (https://poe.ninja/docs/api): one request at a time at least 5 s apart, no more than 40
+an hour, each category at most hourly, cached on disk with conditional requests, and only while the plugin runs. Set
+**Contact for poe.ninja** to how they can reach you. Every request is logged in `poeninja.log` under
+`data/plugin-storage/`. A refusal (403, 429 or 503) is logged with its headers, message and recent request counts;
+requests then stop (5 minutes, doubling to 4 hours, or longer if the server asks) and are spaced further apart. poe.ninja
+also asks desktop apps to go through their own server; this plugin calls it directly.
 
 ## Window scaling
 

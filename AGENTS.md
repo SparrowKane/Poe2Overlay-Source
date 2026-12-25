@@ -38,6 +38,9 @@ Follow these in every session, with any AI assistant or helper.
 
 ## Files from the built copy
 
+The owner keeps, at all times, an up-to-date local copy of the project at
+https://github.com/SparrowKane/Poe2Overlay-Source and a separate local copy of the built version.
+
 The owner sends the source or pre-built project. Building and running happen in a different folder, so files that are
 created or updated there are usually missing or out of date in what you receive. Ask for the current file before
 relying on it, whenever the task needs it:

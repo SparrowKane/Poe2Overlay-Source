@@ -10,10 +10,11 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 - Stash pricing is a possible follow-up.
 - Check whether GGG has added PoE2 stash access to its web API (PoE1 only as of 2026-12-24). The owner's goal is full
   guild stash information, including its total value, without opening each tab. No caching of viewed tabs for now.
-- Unique drop alert: label a valuable unique that drops unidentified, identified by its art, with a line or arrow
-  towards it. First compare with similar functions in ExileCore2 and GameHelper plugins (for example NinjaPricer, if
-  it still exists). Only items the game has loaded around the player can be pointed to. Uniques sharing art (Requiem /
-  Elysium; Guiding Palm and its Heart, Eye and Mind forms) should show both names.
+- Drop alert values: first version built (2026-12-25). Still wanted: a baseline compared with the league's overall
+  economy, if useful; a minimum is set by hand for now. Values are written like `24ex`, `24c`, `24d` or `24div`.
+- Drop alert: mark a unique whose prefix and suffix rolls are all at their highest value (for example a special border
+  or a small corner icon). Needs the rolled values and ranges from the item's mods; unidentified items cannot be judged.
+  poe.ninja's explicit modifier text also shows ranges, which differ by base type.
 - Prices from poe.ninja: check whether this is possible here, as NinjaPricer did for PoE1 on ExileApi. Wanted: the
   Economy data, pages of the form `https://poe.ninja/poe2/economy/<league>/<category>`; league now
   `conquerorsofwraeclast`; categories such as `currency`, `fragments`, `essences`, `idols`.
