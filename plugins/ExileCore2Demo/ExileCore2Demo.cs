@@ -14,7 +14,16 @@ public class ExileCore2DemoSettings : ISettings
 
 public class ExileCore2Demo : BaseSettingsPlugin<ExileCore2DemoSettings>
 {
-    public override void OnLoad() => LogMessage("ExileCore2Demo loaded.");
+    public override string PluginName => "ExileCore2 Demo";
+
+    public override void OnLoad()
+    {
+        // The settings file is named after the plugin, which was "ExileCore2Demo".
+        var old = Path.Combine(Path.GetDirectoryName(SettingsPath)!, "ExileCore2Demo.json");
+        if (!File.Exists(SettingsPath) && File.Exists(old))
+            Settings = Poe2Overlay.Core.Api.SettingsStore.Load<ExileCore2DemoSettings>(old);
+        LogMessage("ExileCore2 Demo loaded.");
+    }
 
     public override bool Initialise() => true;
 }

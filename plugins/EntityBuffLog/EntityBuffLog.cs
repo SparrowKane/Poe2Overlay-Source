@@ -10,17 +10,17 @@ public sealed class EntityBuffLogSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
     [Menu("Log hovered entity", "Log the effects on whatever the mouse is over")]
-    public ToggleNode LogHovered { get; set; } = new(true);
+    [Section("Logging")] public ToggleNode LogHovered { get; set; } = new(true);
     [Menu("Log nearby monsters", "Log the effects on monsters close to you, so nothing has to be hovered")]
-    public ToggleNode LogNearby { get; set; } = new(true);
+    [Section("Logging")] public ToggleNode LogNearby { get; set; } = new(true);
     [Menu("Nearby range", "World units around the player")]
-    public RangeNode<int> NearbyRange { get; set; } = new(800, 100, 3000);
+    [Section("Logging")] public RangeNode<int> NearbyRange { get; set; } = new(800, 100, 3000);
     [Menu("Dump hotkey", "Press in game to write the hovered entity's buffs and stats to data/EntityDump.txt")]
-    public HotkeyNode DumpKey { get; set; } = new(Keys.F10);
+    [Section("Logging")] public HotkeyNode DumpKey { get; set; } = new(Keys.F10);
     [Menu("Show status text")]
-    public ToggleNode ShowStatus { get; set; } = new(true);
-    public RangeNode<int> StatusX { get; set; } = new(20, 0, 3840);
-    public RangeNode<int> StatusY { get; set; } = new(260, 0, 2160);
+    [Section("Status Text")] public ToggleNode ShowStatus { get; set; } = new(true);
+    [Section("Status Text")] public RangeNode<int> StatusX { get; set; } = new(20, 0, 3840);
+    [Section("Status Text")] public RangeNode<int> StatusY { get; set; } = new(260, 0, 2160);
 }
 
 /// <summary>
@@ -43,7 +43,7 @@ public sealed class EntityBuffLogPlugin : BaseSettingsPlugin<EntityBuffLogSettin
     private int _newThisSession;
     private string _lastNew = "";
 
-    public override string PluginName => "Entity buff log";
+    public override string PluginName => "Entity Buff Log";
 
     public override bool Initialise()
     {

@@ -10,25 +10,25 @@ namespace MonsterOverlay;
 public sealed class MonsterOverlaySettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
-    public ToggleNode ShowNormal { get; set; } = new(false);
-    public ToggleNode ShowMagic { get; set; } = new(true);
-    public ToggleNode ShowRare { get; set; } = new(true);
-    public ToggleNode ShowUnique { get; set; } = new(true);
+    [Section("Rarities")] public ToggleNode ShowNormal { get; set; } = new(false);
+    [Section("Rarities")] public ToggleNode ShowMagic { get; set; } = new(true);
+    [Section("Rarities")] public ToggleNode ShowRare { get; set; } = new(true);
+    [Section("Rarities")] public ToggleNode ShowUnique { get; set; } = new(true);
     [Menu("Max distance", "Ignore monsters further away than this (world units)")]
-    public RangeNode<int> MaxDistance { get; set; } = new(1500, 100, 5000);
+    [Section("Display")] public RangeNode<int> MaxDistance { get; set; } = new(1500, 100, 5000);
     [Menu("Bar width")]
-    public RangeNode<int> BarWidth { get; set; } = new(64, 20, 200);
-    public ToggleNode ShowName { get; set; } = new(true);
+    [Section("Display")] public RangeNode<int> BarWidth { get; set; } = new(64, 20, 200);
+    [Section("Display")] public ToggleNode ShowName { get; set; } = new(true);
     [Menu("Alert on unique monsters", "Log and optionally beep when a unique monster enters range")]
-    public ToggleNode AlertUnique { get; set; } = new(false);
+    [Section("Alerts")] public ToggleNode AlertUnique { get; set; } = new(false);
     [Menu("Alert on rare monsters", "Log and optionally beep when a rare monster enters range")]
-    public ToggleNode AlertRare { get; set; } = new(false);
+    [Section("Alerts")] public ToggleNode AlertRare { get; set; } = new(false);
     [Menu("Alert sound", "Play a beep via PluginNotifier when a monster alert triggers")]
-    public ToggleNode AlertSound { get; set; } = new(true);
+    [Section("Alerts")] public ToggleNode AlertSound { get; set; } = new(true);
     [Menu("Show monster counts", "Living monsters loaded in the area, with how many are magic, rare and unique")]
-    public ToggleNode ShowCounts { get; set; } = new(false);
-    [Menu("Counts X")] public RangeNode<int> CountsX { get; set; } = new(560, 0, 3840);
-    [Menu("Counts Y")] public RangeNode<int> CountsY { get; set; } = new(20, 0, 2160);
+    [Section("Monster Counts")] public ToggleNode ShowCounts { get; set; } = new(false);
+    [Menu("Counts X")] [Section("Monster Counts")] public RangeNode<int> CountsX { get; set; } = new(560, 0, 3840);
+    [Menu("Counts Y")] [Section("Monster Counts")] public RangeNode<int> CountsY { get; set; } = new(20, 0, 2160);
 }
 
 /// <summary>
@@ -37,7 +37,7 @@ public sealed class MonsterOverlaySettings : ISettings
 /// </summary>
 public sealed class MonsterOverlayPlugin : BaseSettingsPlugin<MonsterOverlaySettings>
 {
-    public override string PluginName => "Monster overlay";
+    public override string PluginName => "Monster Overlay";
 
     // Filled on the tick thread, drawn on the UI thread.
     private readonly ConcurrentDictionary<Entity, byte> _monsters = new();

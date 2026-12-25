@@ -31,7 +31,7 @@ public sealed class SamplePlugin : BaseSettingsPlugin<SamplePluginSettings>
     private volatile Snapshot? _snapshot;
     private long _nextReadAt;
 
-    public override string PluginName => "Status panel";
+    public override string PluginName => "Status Panel";
 
     /// <summary>Runs on the tick thread. Area data changes slowly, so it is read a few times per second.</summary>
     public override void Tick()

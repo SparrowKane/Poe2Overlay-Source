@@ -9,25 +9,25 @@ namespace BuffList;
 public sealed class BuffListSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
-    [Menu("Show flasks")] public ToggleNode ShowFlasks { get; set; } = new(true);
-    [Menu("Show timers", "Seconds left next to each effect")] public ToggleNode ShowTimers { get; set; } = new(true);
-    [Menu("Show timer bars", "A thin bar under each timed effect")] public ToggleNode ShowTimerBars { get; set; } = new(true);
-    [Menu("Use RePoE names", "Use human-readable names from RePoE buffs.json when no friendlyName override is set")] public ToggleNode UseRePoENames { get; set; } = new(true);
-    [Menu("Color debuffs", "Tint debuffs, ailments, hexes and marks")] public ToggleNode ColorDebuffs { get; set; } = new(true);
-    [Menu("Hide internal effects", "Hide effects the game data marks invisible. Flask effects stay (see Show flasks)")] public ToggleNode HideInternal { get; set; } = new(false);
-    [Menu("Max lines")] public RangeNode<int> MaxLines { get; set; } = new(15, 1, 50);
-    [Menu("Buff list X")] public RangeNode<int> X { get; set; } = new(260, 0, 3840);
-    [Menu("Buff list Y")] public RangeNode<int> Y { get; set; } = new(20, 0, 2160);
+    [Menu("Show flasks")] [Section("Display")] public ToggleNode ShowFlasks { get; set; } = new(true);
+    [Menu("Show timers", "Seconds left next to each effect")] [Section("Display")] public ToggleNode ShowTimers { get; set; } = new(true);
+    [Menu("Show timer bars", "A thin bar under each timed effect")] [Section("Display")] public ToggleNode ShowTimerBars { get; set; } = new(true);
+    [Menu("Use RePoE names", "Use human-readable names from RePoE buffs.json when no friendlyName override is set")] [Section("Display")] public ToggleNode UseRePoENames { get; set; } = new(true);
+    [Menu("Colour debuffs", "Tint debuffs, ailments, hexes and marks")] [Section("Display")] public ToggleNode ColorDebuffs { get; set; } = new(true);
+    [Menu("Hide internal effects", "Hide effects the game data marks invisible. Flask effects stay (see Show flasks)")] [Section("Display")] public ToggleNode HideInternal { get; set; } = new(false);
+    [Menu("Max lines")] [Section("Display")] public RangeNode<int> MaxLines { get; set; } = new(15, 1, 50);
+    [Menu("Buff List X")] [Section("Position")] public RangeNode<int> X { get; set; } = new(260, 0, 3840);
+    [Menu("Buff List Y")] [Section("Position")] public RangeNode<int> Y { get; set; } = new(20, 0, 2160);
     [Menu("Enable alerts", "Notify via log/beep when matching buffs or flasks are about to expire")]
-    public ToggleNode EnableAlerts { get; set; } = new(false);
+    [Section("Alerts")] public ToggleNode EnableAlerts { get; set; } = new(false);
     [Menu("Alert on low flasks", "Trigger an alert when an active flask falls below the threshold")]
-    public ToggleNode AlertOnFlaskLow { get; set; } = new(true);
+    [Section("Alerts")] public ToggleNode AlertOnFlaskLow { get; set; } = new(true);
     [Menu("Low-time threshold (s)", "Seconds remaining before a buff/flask triggers an alert")]
-    public RangeNode<float> AlertLowTimeSeconds { get; set; } = new(2.0f, 0.5f, 10.0f);
+    [Section("Alerts")] public RangeNode<float> AlertLowTimeSeconds { get; set; } = new(2.0f, 0.5f, 10.0f);
     [Menu("Alert sound", "Play a short beep via PluginNotifier when an alert fires")]
-    public ToggleNode AlertSound { get; set; } = new(true);
+    [Section("Alerts")] public ToggleNode AlertSound { get; set; } = new(true);
     [Menu("Alert cooldown (ms)", "Minimum delay between alert sounds")]
-    public RangeNode<int> AlertCooldownMs { get; set; } = new(1500, 250, 10000);
+    [Section("Alerts")] public RangeNode<int> AlertCooldownMs { get; set; } = new(1500, 250, 10000);
 }
 
 /// <summary>
@@ -132,7 +132,7 @@ public sealed class BuffListPlugin : BaseSettingsPlugin<BuffListSettings>
     private long _nextReloadCheck;
     private bool _ioErrorLogged; // log a locked/unreadable lists file once, then retry quietly
 
-    public override string PluginName => "Buff list";
+    public override string PluginName => "Buff List";
 
     public override bool Initialise()
     {

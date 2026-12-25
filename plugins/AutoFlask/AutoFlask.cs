@@ -10,19 +10,19 @@ public sealed class AutoFlaskSettings : ISettings
 {
     // Off until the owner turns it on, because it presses keys in the game.
     public ToggleNode Enable { get; set; } = new(false);
-    public ToggleNode UseLife { get; set; } = new(true);
-    [Menu("Life below (%)")] public RangeNode<int> LifePercent { get; set; } = new(60, 1, 99);
-    public HotkeyNode LifeKey { get; set; } = new(Keys.D1);
-    public ToggleNode UseMana { get; set; } = new(true);
-    [Menu("Mana below (%)")] public RangeNode<int> ManaPercent { get; set; } = new(30, 1, 99);
-    public HotkeyNode ManaKey { get; set; } = new(Keys.D2);
-    [Menu("Least time between uses (ms)")] public RangeNode<int> Cooldown { get; set; } = new(1000, 250, 5000);
+    [Section("Life Flask")] public ToggleNode UseLife { get; set; } = new(true);
+    [Menu("Life below (%)")] [Section("Life Flask")] public RangeNode<int> LifePercent { get; set; } = new(60, 1, 99);
+    [Section("Life Flask")] public HotkeyNode LifeKey { get; set; } = new(Keys.D1);
+    [Section("Mana Flask")] public ToggleNode UseMana { get; set; } = new(true);
+    [Menu("Mana below (%)")] [Section("Mana Flask")] public RangeNode<int> ManaPercent { get; set; } = new(30, 1, 99);
+    [Section("Mana Flask")] public HotkeyNode ManaKey { get; set; } = new(Keys.D2);
+    [Menu("Least time between uses (ms)")] [Section("Timing and Behaviour")] public RangeNode<int> Cooldown { get; set; } = new(1000, 250, 5000);
     [Menu("Queue recovery", "Use again while the last one is still working, if what is queued stays within the maximum")]
-    public ToggleNode Queue { get; set; } = new(false);
-    public ToggleNode PauseInChat { get; set; } = new(true);
-    public ToggleNode ShowStatus { get; set; } = new(true);
-    public RangeNode<int> StatusX { get; set; } = new(20, 0, 3840);
-    public RangeNode<int> StatusY { get; set; } = new(290, 0, 2160);
+    [Section("Timing and Behaviour")] public ToggleNode Queue { get; set; } = new(false);
+    [Section("Timing and Behaviour")] public ToggleNode PauseInChat { get; set; } = new(true);
+    [Section("Status Text")] public ToggleNode ShowStatus { get; set; } = new(true);
+    [Section("Status Text")] public RangeNode<int> StatusX { get; set; } = new(20, 0, 3840);
+    [Section("Status Text")] public RangeNode<int> StatusY { get; set; } = new(290, 0, 2160);
 }
 
 /// <summary>
@@ -40,7 +40,7 @@ public sealed class AutoFlaskPlugin : BaseSettingsPlugin<AutoFlaskSettings>
     private readonly record struct Flask(nint Item, long ReadAt, int Amount, float Seconds, int Cost, bool Instant,
         int ItemAmount);
 
-    public override string PluginName => "Auto flask";
+    public override string PluginName => "Auto Flask";
 
     public override void Tick()
     {
@@ -144,6 +144,6 @@ public sealed class AutoFlaskPlugin : BaseSettingsPlugin<AutoFlaskSettings>
         if (!Settings.ShowStatus.Value) return;
         var at = new Vector2(Settings.StatusX.Value, Settings.StatusY.Value);
         using var hud = Graphics.Hud(at);
-        Graphics.DrawText("Auto flask: " + _status, at, 0xFFB0B0B0);
+        Graphics.DrawText("Auto Flask: " + _status, at, 0xFFB0B0B0);
     }
 }

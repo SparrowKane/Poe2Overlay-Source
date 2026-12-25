@@ -6,8 +6,8 @@ namespace GrantedSkillsOverlay;
 public sealed class GrantedSkillsOverlaySettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
-    [Menu("Panel X")] public RangeNode<int> X { get; set; } = new(20, 0, 3840);
-    [Menu("Panel Y")] public RangeNode<int> Y { get; set; } = new(420, 0, 2160);
+    [Menu("Panel X")] [Section("Panel Position")] public RangeNode<int> X { get; set; } = new(20, 0, 3840);
+    [Menu("Panel Y")] [Section("Panel Position")] public RangeNode<int> Y { get; set; } = new(420, 0, 2160);
     [Menu("Show both weapon sets", "Otherwise only the active set's weapons and levels are listed")]
     public ToggleNode ShowBothSets { get; set; } = new(false);
 }
@@ -28,7 +28,7 @@ public sealed class GrantedSkillsOverlayPlugin : BaseSettingsPlugin<GrantedSkill
     private bool _gearChanged;
     private volatile int _activeSet; // 1 or 2; 0 when unknown, which lists both sets
 
-    public override string PluginName => "Granted skills";
+    public override string PluginName => "Granted Skills";
 
     public override bool Initialise()
     {
@@ -75,7 +75,7 @@ public sealed class GrantedSkillsOverlayPlugin : BaseSettingsPlugin<GrantedSkill
         float x = Settings.X.Value;
         float y = Settings.Y.Value;
         using var hud = Graphics.Hud(new(Settings.X.Value, Settings.Y.Value));
-        Graphics.DrawText("Granted skills", x, y, TitleColor);
+        Graphics.DrawText("Granted Skills", x, y, TitleColor);
 
         var activeSet = Settings.ShowBothSets.Value ? 0 : _activeSet;
         foreach (var entry in skills)

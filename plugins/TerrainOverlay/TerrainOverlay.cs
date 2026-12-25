@@ -18,7 +18,7 @@ public sealed class TerrainOverlaySettings : ISettings
 /// <summary>Draws the walkable grid around the character: green walkable, red blocked. For checking the terrain data.</summary>
 public sealed class TerrainOverlayPlugin : BaseSettingsPlugin<TerrainOverlaySettings>
 {
-    public override string PluginName => "Terrain overlay";
+    public override string PluginName => "Terrain Overlay";
 
     public override void Render()
     {

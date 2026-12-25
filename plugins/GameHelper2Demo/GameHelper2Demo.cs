@@ -12,7 +12,7 @@ public sealed class GameHelper2DemoSettings : IPSettings
 // area, entity count and vitals are on the Status panel, buffs on the Buff list.
 public sealed class GameHelper2Demo : PCore<GameHelper2DemoSettings>
 {
-    public override string PluginName => "GameHelper2 demo";
+    public override string PluginName => "GameHelper2 Demo";
 
     public override void OnEnable(bool isGameOpened) =>
         Core.Log($"[GameHelper2Demo] Enabled (inGame={isGameOpened})");

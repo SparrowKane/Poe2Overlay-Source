@@ -138,7 +138,7 @@ public sealed class PriceService
     private volatile IReadOnlyList<string> _leagues = Array.Empty<string>();
     private volatile PriceBook _prices = PriceBook.Empty;
     private long _lastUsed = long.MinValue / 2, _leaguesWanted = long.MinValue / 2;
-    private string _builtFor = "";
+    private string _builtFor = "", _summary = "Waiting for price data.";
 
     /// <summary>Prices of the league chosen on the Settings tab. Call <see cref="Use"/> to keep them current.</summary>
     public PriceBook Prices => _prices;
@@ -226,6 +226,7 @@ public sealed class PriceService
             return;
         }
         _state.Sent.RemoveAll(t => now - t > TimeSpan.FromHours(1));
+        if (prices && league.Length > 0) ShowProgress(league);
         if (_state.Sent.Count >= MaxPerHour) return;
         if (_state.Sent.Count > 0 && now - _state.Sent[^1] < TimeSpan.FromSeconds(_state.SpacingSeconds)) return;
 
@@ -242,6 +243,18 @@ public sealed class PriceService
         if (!await Fetch(due.Url, due.File)) return;
         if (due.File == "leagues.json") _leagues = ReadLeagues();
         else Build(league);
+    }
+
+    // Until every list of a league is here, some items have no price; say so, and say when the request limit is the cause.
+    private void ShowProgress(string league)
+    {
+        var all = Stackables.Length + UniqueTypes.Length;
+        var have = Stackables.Concat(UniqueTypes).Count(t => _storage.Exists(FileFor(league, t)));
+        if (have == all) return;
+        var wait = _state.Sent.Count >= MaxPerHour
+            ? $" Request limit reached; downloads resume at {_state.Sent[0].AddHours(1).ToLocalTime():HH:mm}."
+            : "";
+        Status = $"{_summary} {league}: {have} of {all} price lists downloaded; items in the others have no price yet.{wait}";
     }
 
     private async Task<bool> Fetch(string url, string file)
@@ -410,8 +423,8 @@ public sealed class PriceService
         if (divine > 0) items["Divine Orb"] = divine;
 
         _prices = new PriceBook(items, uniques.ToDictionary(u => u.Key, u => u.Value.Ex), chaos, divine) { Changes = changes };
-        Status = divine > 0
-            ? $"{league}: {items.Count} items and {uniques.Count} uniques priced. 1d = {divine:0} ex = {divine / Math.Max(chaos, 1):0.#} c."
+        Status = _summary = divine > 0
+            ? $"{league}: {items.Count} items and {uniques.Count} uniques priced. 1d = {divine:0}ex = {divine / Math.Max(chaos, 1):0.#}c."
             : "Waiting for price data.";
     }
 

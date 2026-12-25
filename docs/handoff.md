@@ -2,26 +2,29 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-25. Delivered as `Poe2Overlay-item-overlay.zip`.
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-price-readout.zip`.
 
 ## Start here
 
-1. **Item overlay** (`plugins/ItemOverlay`) replaces Drop alert and Perfect rolls (owner approved the merge). New, none
-   checked in game: league choice on the Settings tab, the shared price client in Core, stash and inventory price boxes,
-   value panels, hover popup, collapsible settings sections, and import of the old settings and price cache. Not yet built
-   by the owner.
-2. To check in game: boxes line up in normal, quad and special tabs (currency and others) and the guild stash; the left
-   panel total matches the tab; the popup follows the mouse; boxes against the game's own item description; 7-day change
-   looks right; frame and tick times with a full quad tab; Standard can be chosen and gets prices.
-3. Still unconfirmed from before: the **Show on equipped items** star toggle, and whether the right items are judged
-   perfect. Confirmed (owner): star look and size; stash search totals.
-4. The owner's built copy `config/offsets.json` (`build-20261224-041714`) is newer than the source copy in
-   `gameVersion` only.
-5. The owner's `verify-history.txt`, sent separately (latest run 2026-12-24 20:06, no failures), is newer than the source
-   copy's.
-6. Owner's rule for perfect rolls: whatever is best for the player. The owner agreed to keep conversions, life costs and
-   trap duration as higher is better.
-7. Owner's direction: displays mimic NinjaPricer; similar functions live in one hybrid plugin (see `AGENTS.md`).
+1. Latest delivery (not yet checked in game): stash value panel in the top left corner, with **Move value panel** to
+   place it; text and setting labels wrap in the program window (both confirmed). Price status now reads "314ex = 24.7c". Only the chosen league is downloaded (already so).
+   Confirmed (owner): ground label toggles. When this was made, GitHub did not yet have this delivery or the one before.
+   Delivery before (check anything not listed as confirmed): price boxes sized to the item's slot with a background just larger than the
+   text (**Price box size**); **Show item name** and **Always name watched and valuable items** under Ground Drops; price
+   download progress in the price status; settings sections in the other plugins and the Settings tab; title case plugin
+   names; British spelling. Saved values should carry over unchanged.
+2. Confirmed (owner), Item Overlay: old settings imported, settings survive restarts, league choice changes prices, hover
+   popup, hide boxes while hovering, equipped boxes, equipped star toggle, ground labels. Old Drop alert and Perfect rolls
+   folders are removed.
+3. Owner saw fewer boxes in HC Conquerors of Wraeclast. Likely cause: the 40 requests an hour limit after several league
+   changes, or no listings in that league. Check the status line; if lists are all downloaded and boxes are still missing,
+   ask for `data/plugin-storage/PoeNinja/poeninja.log` and example items.
+4. Still unconfirmed: perfect-roll judging (needs a perfect unique); price boxes in normal and special player stash tabs
+   (the owner only has a guild quad tab); frame times with a completely full quad tab.
+5. The owner's built copy `config/offsets.json` (`build-20261224-041714`) is newer than the source copy in `gameVersion`
+   only. Ask for the built copy's `docs/verify-history.txt` before using it.
+6. Owner's rule for perfect rolls: whatever is best for the player (conversions, life costs and trap duration: higher is
+   better). Displays mimic NinjaPricer.
 
 ## Ground drops: checked in game (as Drop alert, before the merge)
 
@@ -32,7 +35,7 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 
 ## Where things stand
 
-- Stash search: character tabs work. Ids follow tab position, not the tab (tab "1" was 165 first and 167 third), so
+- Stash Search: character tabs work. Ids follow tab position, not the tab (tab "1" was 165 first and 167 third), so
   results say "Tab position N" (id - 164), confirmed after moving the tab. Tab folders are untested.
 - Guild stash: **Find guild stash tabs** works. It found 18 inventories outside the player's list; 301 items in 19 tabs
   were searched. `Straw Sandals unique` found one match (24x24, column 23, row 23) and `ruby` found 30, all in one
@@ -52,9 +55,9 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 - `invscan` command removed.
 - Tab names are not read. The owner cannot rename tabs for now but can set affinities (Currency, Delirium, Essence,
   Fragment, Waystone, Breach, Unique, Flask, Gem, Augment, Expedition, Ritual, Abyss, Relics).
-- Threat warnings: own rules from RePoE mod ids; effect radius is not read. The log received covers only town.
+- Threat Warnings: own rules from RePoE mod ids; effect radius is not read. The log received covers only town.
 - Map plugin: steps 1 and 2 done. No Azmerian Spirit entries in `AreaMap.log` yet, so their labels wait.
-- Auto flask: confirmed working. The owner dropped ReAgent-style rules for now.
+- Auto Flask: confirmed working. The owner dropped ReAgent-style rules for now.
 - `scripts/update-all.ps1`: confirmed working.
 
 ## Next task

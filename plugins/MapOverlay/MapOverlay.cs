@@ -9,19 +9,19 @@ namespace MapOverlay;
 public sealed class MapOverlaySettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
-    public ColorNode WallColor { get; set; } = new(Color.FromArgb(200, 120, 200, 255));
-    public RangeNode<float> Thickness { get; set; } = new(1f, 0.5f, 4f);
-    public ToggleNode ShowMonsters { get; set; } = new(true);
+    [Section("Walls and Monsters")] public ColorNode WallColor { get; set; } = new(Color.FromArgb(200, 120, 200, 255));
+    [Section("Walls and Monsters")] public RangeNode<float> Thickness { get; set; } = new(1f, 0.5f, 4f);
+    [Section("Walls and Monsters")] public ToggleNode ShowMonsters { get; set; } = new(true);
     [Menu("Scale", "Fine-tune if the walls are slightly too big or small")]
-    public RangeNode<float> Scale { get; set; } = new(1f, 0.8f, 1.2f);
-    [Menu("Offset X")] public RangeNode<float> OffsetX { get; set; } = new(0, -100, 100);
-    [Menu("Offset Y")] public RangeNode<float> OffsetY { get; set; } = new(0, -100, 100);
+    [Section("Alignment")] public RangeNode<float> Scale { get; set; } = new(1f, 0.8f, 1.2f);
+    [Menu("Offset X")] [Section("Alignment")] public RangeNode<float> OffsetX { get; set; } = new(0, -100, 100);
+    [Menu("Offset Y")] [Section("Alignment")] public RangeNode<float> OffsetY { get; set; } = new(0, -100, 100);
 }
 
 /// <summary>Draws the area's walls, and dots for living monsters, on the open large map.</summary>
 public sealed class MapOverlayPlugin : BaseSettingsPlugin<MapOverlaySettings>
 {
-    public override string PluginName => "Map overlay";
+    public override string PluginName => "Map Overlay";
 
     private readonly record struct Point(Vector2 Grid, float Height);
     private sealed record Walls(TerrainData Terrain, List<(Point A, Point B)> Lines);

@@ -10,23 +10,23 @@ namespace LootHighlighter;
 public sealed class LootHighlighterSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
-    public ToggleNode ShowCurrency { get; set; } = new(true);
-    public ToggleNode ShowUnique { get; set; } = new(true);
-    public ToggleNode ShowRare { get; set; } = new(true);
-    public ToggleNode ShowMagic { get; set; } = new(false);
-    public ToggleNode ShowNormal { get; set; } = new(false);
+    [Section("Rarities")] public ToggleNode ShowCurrency { get; set; } = new(true);
+    [Section("Rarities")] public ToggleNode ShowUnique { get; set; } = new(true);
+    [Section("Rarities")] public ToggleNode ShowRare { get; set; } = new(true);
+    [Section("Rarities")] public ToggleNode ShowMagic { get; set; } = new(false);
+    [Section("Rarities")] public ToggleNode ShowNormal { get; set; } = new(false);
     [Menu("Show item drop level", "Append the base item's drop level (from RePoE) to each label")]
-    public ToggleNode ShowDropLevel { get; set; } = new(false);
+    [Section("Labels and Distance")] public ToggleNode ShowDropLevel { get; set; } = new(false);
     [Menu("Show distance", "Append distance in world units to each label")]
-    public ToggleNode ShowDistance { get; set; } = new(false);
+    [Section("Labels and Distance")] public ToggleNode ShowDistance { get; set; } = new(false);
     [Menu("Max distance", "Ignore ground items further away than this (world units)")]
-    public RangeNode<int> MaxDistance { get; set; } = new(2000, 100, 6000);
+    [Section("Labels and Distance")] public RangeNode<int> MaxDistance { get; set; } = new(2000, 100, 6000);
     [Menu("Alert on unique drops", "Log and optionally beep when a unique world item appears")]
-    public ToggleNode AlertUnique { get; set; } = new(true);
+    [Section("Alerts")] public ToggleNode AlertUnique { get; set; } = new(true);
     [Menu("Alert on currency drops", "Log and optionally beep when a currency world item appears")]
-    public ToggleNode AlertCurrency { get; set; } = new(false);
+    [Section("Alerts")] public ToggleNode AlertCurrency { get; set; } = new(false);
     [Menu("Alert sound", "Play a beep via PluginNotifier when a drop alert triggers")]
-    public ToggleNode AlertSound { get; set; } = new(true);
+    [Section("Alerts")] public ToggleNode AlertSound { get; set; } = new(true);
 }
 
 /// <summary>
@@ -41,7 +41,7 @@ public sealed class LootHighlighterPlugin : BaseSettingsPlugin<LootHighlighterSe
     private readonly HashSet<uint> _alertedIds = new();
     private volatile IReadOnlyList<ItemLabel> _labels = Array.Empty<ItemLabel>();
 
-    public override string PluginName => "Loot highlighter";
+    public override string PluginName => "Loot Highlighter";
 
     public override void EntityAdded(Entity entity)
     {

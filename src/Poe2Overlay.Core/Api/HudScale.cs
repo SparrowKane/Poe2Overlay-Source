@@ -50,7 +50,7 @@ internal sealed class ScaledCanvas : IOverlayCanvas
 {
     private readonly IOverlayCanvas _inner;
     private readonly Vector2 _origin, _target, _ratio;
-    private readonly float _scale;
+    private readonly float _scale, _zoom;
 
     /// <summary>A panel: its origin moves with the window and it is resized around that origin.</summary>
     public static ScaledCanvas Panel(IOverlayCanvas inner, Vector2 origin)
@@ -60,13 +60,14 @@ internal sealed class ScaledCanvas : IOverlayCanvas
     }
 
     /// <summary>Something placed from game data: the anchor stays and only the size around it changes.</summary>
-    public static ScaledCanvas Around(IOverlayCanvas inner, Vector2 anchor) => new(inner, anchor, anchor);
+    public static ScaledCanvas Around(IOverlayCanvas inner, Vector2 anchor, float zoom = 1f) => new(inner, anchor, anchor, zoom);
 
-    private ScaledCanvas(IOverlayCanvas inner, Vector2 origin, Vector2 target)
+    private ScaledCanvas(IOverlayCanvas inner, Vector2 origin, Vector2 target, float zoom = 1f)
     {
         _inner = inner;
         _ratio = HudScale.Ratio(inner.ScreenSize);
-        _scale = _ratio.Y;
+        _zoom = zoom;
+        _scale = _ratio.Y * zoom;
         _origin = origin;
         _target = target;
     }
@@ -95,7 +96,7 @@ internal sealed class ScaledCanvas : IOverlayCanvas
 
     // The ImGui overlay measures at the scaled size, so convert back to the panel's own units.
     public Vector2 MeasureText(string text) =>
-        _inner.SupportsImGui ? _inner.MeasureText(text) / _scale : _inner.MeasureText(text);
+        _inner.SupportsImGui ? _inner.MeasureText(text) * _zoom / _scale : _inner.MeasureText(text);
     public Vector2 ScreenSize => _inner.ScreenSize / _ratio;
     public bool SupportsImGui => _inner.SupportsImGui;
 }

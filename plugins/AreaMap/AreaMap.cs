@@ -12,37 +12,37 @@ namespace AreaMap;
 public sealed class AreaMapSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
-    public ToggleNode ShowWalls { get; set; } = new(true);
-    public ColorNode WallColor { get; set; } = new(Color.FromArgb(200, 120, 200, 255));
-    public RangeNode<float> Thickness { get; set; } = new(1f, 0.5f, 4f);
-    public ToggleNode ShowMonsters { get; set; } = new(true);
-    public ToggleNode ShowPlayers { get; set; } = new(true);
-    public ToggleNode ShowNpcs { get; set; } = new(true);
-    public ToggleNode ShowChests { get; set; } = new(true);
+    [Section("Walls and Alignment")] public ToggleNode ShowWalls { get; set; } = new(true);
+    [Section("Walls and Alignment")] public ColorNode WallColor { get; set; } = new(Color.FromArgb(200, 120, 200, 255));
+    [Section("Walls and Alignment")] public RangeNode<float> Thickness { get; set; } = new(1f, 0.5f, 4f);
+    [Section("Map Icons")] public ToggleNode ShowMonsters { get; set; } = new(true);
+    [Section("Map Icons")] public ToggleNode ShowPlayers { get; set; } = new(true);
+    [Section("Map Icons")] public ToggleNode ShowNpcs { get; set; } = new(true);
+    [Section("Map Icons")] public ToggleNode ShowChests { get; set; } = new(true);
     [Menu("Show ordinary chests", "Also mark chests of normal rarity that are not strongboxes")]
-    public ToggleNode ShowOrdinaryChests { get; set; } = new(false);
-    public ToggleNode ShowShrines { get; set; } = new(true);
-    public ToggleNode ShowExits { get; set; } = new(true);
+    [Section("Map Icons")] public ToggleNode ShowOrdinaryChests { get; set; } = new(false);
+    [Section("Map Icons")] public ToggleNode ShowShrines { get; set; } = new(true);
+    [Section("Map Icons")] public ToggleNode ShowExits { get; set; } = new(true);
     [Menu("Show named places", "Places listed in data/targets.json, shown across the whole map")]
-    public ToggleNode ShowTargets { get; set; } = new(true);
-    public ToggleNode ShowCheckpoints { get; set; } = new(true);
+    [Section("Map Icons")] public ToggleNode ShowTargets { get; set; } = new(true);
+    [Section("Map Icons")] public ToggleNode ShowCheckpoints { get; set; } = new(true);
     [Menu("Show other game icons", "Anything else the game has a map icon for")]
-    public ToggleNode ShowOther { get; set; } = new(true);
-    public ToggleNode ShowLabels { get; set; } = new(true);
+    [Section("Map Icons")] public ToggleNode ShowOther { get; set; } = new(true);
+    [Section("Map Icons")] public ToggleNode ShowLabels { get; set; } = new(true);
     [Menu("Lines to zone transitions", "A walkable route to each exit found so far or named in data/targets.json")]
-    public ToggleNode LinesToTransitions { get; set; } = new(true);
+    [Section("Routes")] public ToggleNode LinesToTransitions { get; set; } = new(true);
     [Menu("Paths to named places", "Walkable routes to the places in data/targets.json")]
-    public ToggleNode PathsToPlaces { get; set; } = new(true);
+    [Section("Routes")] public ToggleNode PathsToPlaces { get; set; } = new(true);
     [Menu("Named place", "Which of this area's places to route to")]
-    public ListNode PlaceToFollow { get; set; } = new(AreaMapPlugin.AllPlaces);
+    [Section("Routes")] public ListNode PlaceToFollow { get; set; } = new(AreaMapPlugin.AllPlaces);
     [Menu("Also draw paths in the world")]
-    public ToggleNode PathsInWorld { get; set; } = new(false);
+    [Section("Routes")] public ToggleNode PathsInWorld { get; set; } = new(false);
     [Menu("Diagnostic log", "Record icon changes, transition destinations and spirits in data/AreaMap.log")]
-    public ToggleNode LogIconChanges { get; set; } = new(true);
+    [Section("Diagnostics")] public ToggleNode LogIconChanges { get; set; } = new(true);
     [Menu("Scale", "Fine-tune if the walls are slightly too big or small")]
-    public RangeNode<float> Scale { get; set; } = new(1f, 0.8f, 1.2f);
-    [Menu("Offset X")] public RangeNode<float> OffsetX { get; set; } = new(0, -100, 100);
-    [Menu("Offset Y")] public RangeNode<float> OffsetY { get; set; } = new(0, -100, 100);
+    [Section("Walls and Alignment")] public RangeNode<float> Scale { get; set; } = new(1f, 0.8f, 1.2f);
+    [Menu("Offset X")] [Section("Walls and Alignment")] public RangeNode<float> OffsetX { get; set; } = new(0, -100, 100);
+    [Menu("Offset Y")] [Section("Walls and Alignment")] public RangeNode<float> OffsetY { get; set; } = new(0, -100, 100);
 }
 
 /// <summary>
@@ -55,7 +55,7 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
     // An entity that vanishes closer than this (grid cells) is gone, not just out of range.
     private const float GoneRange = 60;
 
-    public override string PluginName => "Area map";
+    public override string PluginName => "Area Map";
 
     public const string AllPlaces = "All";
     private sealed record Routes(TerrainData Terrain, Vector2[] Goals, Vector2[][] Paths);

@@ -9,15 +9,15 @@ public sealed class InputLimiterSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
     [Menu("Actions per second", "Everything sent to the game within one second, your presses included")]
-    public RangeNode<int> Allowed { get; set; } = new(10, 1, 50);
+    [Section("Limits")] public RangeNode<int> Allowed { get; set; } = new(10, 1, 50);
     [Menu("Kept free for you", "Part of the limit that plugins never use")]
-    public RangeNode<int> Reserve { get; set; } = new(2, 0, 20);
+    [Section("Limits")] public RangeNode<int> Reserve { get; set; } = new(2, 0, 20);
     [Menu("Temporary limit", "Your actions per second after a kick your input caused")]
-    public RangeNode<int> Temporary { get; set; } = new(5, 1, 50);
+    [Section("Limits")] public RangeNode<int> Temporary { get; set; } = new(5, 1, 50);
     [Menu("Temporary limit seconds")]
-    public RangeNode<int> TemporarySeconds { get; set; } = new(45, 30, 60);
-    [Menu("Warning X")] public RangeNode<int> X { get; set; } = new(40, 0, 3840);
-    [Menu("Warning Y")] public RangeNode<int> Y { get; set; } = new(160, 0, 2160);
+    [Section("Limits")] public RangeNode<int> TemporarySeconds { get; set; } = new(45, 30, 60);
+    [Menu("Warning X")] [Section("Warning Position")] public RangeNode<int> X { get; set; } = new(40, 0, 3840);
+    [Menu("Warning Y")] [Section("Warning Position")] public RangeNode<int> Y { get; set; } = new(160, 0, 2160);
 }
 
 /// <summary>

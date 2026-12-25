@@ -15,7 +15,7 @@ public sealed partial class ItemOverlayPlugin : BaseSettingsPlugin<ItemOverlaySe
 {
     private PriceBook _book = PriceBook.Empty;
 
-    public override string PluginName => "Item overlay";
+    public override string PluginName => "Item Overlay";
 
     public override void OnLoad()
     {

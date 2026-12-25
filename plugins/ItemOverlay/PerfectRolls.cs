@@ -73,7 +73,8 @@ public sealed partial class ItemOverlayPlugin
                 && (shown.Left ? Settings.Stash.PriceBoxes.Value
                     : shown.Item.Equipped ? Settings.Inventory.EquippedBoxes.Value
                     : Settings.Inventory.PriceBoxes.Value);
-            var lift = priced ? Settings.Style.BoxHeight.Value * Poe2Overlay.Core.Api.HudScale.Ratio(GameController.ScreenSize).Y : 0f;
+            // The box is its text and a 2 unit margin.
+            var lift = priced ? PriceTextPixels(shown) * (NormalText + 2f) / NormalText : 0f;
             DrawStar(new Vector2(box.Right - inset - radius * 0.951f, box.Bottom - lift - inset - radius * 0.809f), radius, gold);
         }
     }

@@ -12,51 +12,51 @@ public sealed class EntityOverlaySettings : ISettings
     public ToggleNode Enable { get; set; } = new(true);
 
     [Menu("Entity labels", "Draw the metadata path of nearby entities at their position on screen")]
-    public ToggleNode ShowLabels { get; set; } = new(true);
+    [Section("Labels and Markers")] public ToggleNode ShowLabels { get; set; } = new(true);
     [Menu("Max distance", "World units from the player (roughly 11 units per grid cell)")]
-    public RangeNode<int> MaxDistance { get; set; } = new(1500, 100, 6000);
+    [Section("Labels and Markers")] public RangeNode<int> MaxDistance { get; set; } = new(1500, 100, 6000);
     [Menu("Max labels", "Closest entities are labelled first")]
-    public RangeNode<int> MaxLabels { get; set; } = new(120, 10, 500);
+    [Section("Labels and Markers")] public RangeNode<int> MaxLabels { get; set; } = new(120, 10, 500);
     [Menu("Path filter", "Only entities whose metadata path contains this text (not case-sensitive). Empty shows all.")]
-    public TextNode PathFilter { get; set; } = new("");
+    [Section("Labels and Markers")] public TextNode PathFilter { get; set; } = new("");
     [Menu("Hide invalid", "Skip entities the game has flagged for removal")]
-    public ToggleNode HideInvalid { get; set; } = new(true);
+    [Section("Labels and Markers")] public ToggleNode HideInvalid { get; set; } = new(true);
     [Menu("Short paths", "Show only the last part of the path")]
-    public ToggleNode ShortPaths { get; set; } = new(true);
+    [Section("Labels and Markers")] public ToggleNode ShortPaths { get; set; } = new(true);
     [Menu("Show ids")]
-    public ToggleNode ShowIds { get; set; } = new(false);
+    [Section("Labels and Markers")] public ToggleNode ShowIds { get; set; } = new(false);
     [Menu("Draw markers", "A small dot at each entity's position")]
-    public ToggleNode ShowMarkers { get; set; } = new(true);
+    [Section("Labels and Markers")] public ToggleNode ShowMarkers { get; set; } = new(true);
     [Menu("Use ground height", "Off uses the position the health bar hangs from (higher up)")]
-    public ToggleNode UseGroundHeight { get; set; } = new(true);
+    [Section("Labels and Markers")] public ToggleNode UseGroundHeight { get; set; } = new(true);
     [Menu("Highlight hovered", "Frame the entity under the mouse cursor")]
-    public ToggleNode ShowHovered { get; set; } = new(true);
+    [Section("Labels and Markers")] public ToggleNode ShowHovered { get; set; } = new(true);
 
     [Menu("UI debug frames", "Outline the UI panels the framework can read. Frames should sit on the real panels.")]
-    public ToggleNode ShowUiDebug { get; set; } = new(false);
+    [Section("UI Debug Frames")] public ToggleNode ShowUiDebug { get; set; } = new(false);
     [Menu("Include hidden panels", "Also outline panels the game reports as not visible (in a different colour)")]
-    public ToggleNode ShowHiddenUi { get; set; } = new(false);
+    [Section("UI Debug Frames")] public ToggleNode ShowHiddenUi { get; set; } = new(false);
 
     [Menu("Status line")]
-    public ToggleNode ShowStatus { get; set; } = new(true);
-    [Menu("Status X")] public RangeNode<int> StatusX { get; set; } = new(20, 0, 3840);
-    [Menu("Status Y")] public RangeNode<int> StatusY { get; set; } = new(340, 0, 2160);
+    [Section("Status Line")] public ToggleNode ShowStatus { get; set; } = new(true);
+    [Menu("Status X")] [Section("Status Line")] public RangeNode<int> StatusX { get; set; } = new(20, 0, 3840);
+    [Menu("Status Y")] [Section("Status Line")] public RangeNode<int> StatusY { get; set; } = new(340, 0, 2160);
 
     // ---- diagnostics: try variants live, then tell the developer which one lines up ----
     [Menu("Diagnostics text", "Raw camera matrix, window size, hovered pointer and the UI elements with their raw values")]
-    public ToggleNode ShowDiagnostics { get; set; } = new(false);
+    [Section("Diagnostics")] public ToggleNode ShowDiagnostics { get; set; } = new(false);
     [Menu("Projection convention", "If labels are mirrored, offset or in the wrong place, try the other one")]
-    public ListNode ProjectionMode { get; set; } = new(EntityOverlayPlugin.RowVector);
+    [Section("Diagnostics")] public ListNode ProjectionMode { get; set; } = new(EntityOverlayPlugin.RowVector);
     [Menu("UI scale mode", "Auto uses the element's own scale index. If the UI frames are the wrong size or offset, try the others.")]
-    public ListNode UiScaleMode { get; set; } = new(EntityOverlayPlugin.ScaleAuto);
+    [Section("Diagnostics")] public ListNode UiScaleMode { get; set; } = new(EntityOverlayPlugin.ScaleAuto);
     [Menu("Write diagnostics file", "Writes data/EntityOverlay.diagnostics.txt (settings, camera, UI, sample entities) to paste or attach")]
-    public ButtonNode WriteDiagnostics { get; set; } = new();
+    [Section("Diagnostics")] public ButtonNode WriteDiagnostics { get; set; } = new();
 
-    [Menu("Label colour")] public ColorNode LabelColor { get; set; } = new(Color.FromArgb(255, 235, 235, 235));
-    [Menu("Marker colour")] public ColorNode MarkerColor { get; set; } = new(Color.FromArgb(255, 220, 90, 60));
-    [Menu("Hovered colour")] public ColorNode HoverColor { get; set; } = new(Color.FromArgb(255, 255, 220, 60));
-    [Menu("UI frame colour")] public ColorNode UiColor { get; set; } = new(Color.FromArgb(255, 80, 200, 120));
-    [Menu("Hidden UI colour")] public ColorNode HiddenUiColor { get; set; } = new(Color.FromArgb(255, 120, 120, 120));
+    [Menu("Label colour")] [Section("Labels and Markers")] public ColorNode LabelColor { get; set; } = new(Color.FromArgb(255, 235, 235, 235));
+    [Menu("Marker colour")] [Section("Labels and Markers")] public ColorNode MarkerColor { get; set; } = new(Color.FromArgb(255, 220, 90, 60));
+    [Menu("Hovered colour")] [Section("Labels and Markers")] public ColorNode HoverColor { get; set; } = new(Color.FromArgb(255, 255, 220, 60));
+    [Menu("UI frame colour")] [Section("UI Debug Frames")] public ColorNode UiColor { get; set; } = new(Color.FromArgb(255, 80, 200, 120));
+    [Menu("Hidden UI colour")] [Section("UI Debug Frames")] public ColorNode HiddenUiColor { get; set; } = new(Color.FromArgb(255, 120, 120, 120));
 }
 
 /// <summary>
@@ -77,7 +77,7 @@ public sealed class EntityOverlayPlugin : BaseSettingsPlugin<EntityOverlaySettin
     private readonly record struct Label(float Distance, Vector2 Screen, string Text);
     private readonly List<Label> _labels = new();
 
-    public override string PluginName => "Entity overlay";
+    public override string PluginName => "Entity Overlay";
 
     public override bool Initialise()
     {
@@ -138,14 +138,14 @@ public sealed class EntityOverlayPlugin : BaseSettingsPlugin<EntityOverlaySettin
         using var hud = Graphics.Hud(origin);
         if (ingame is null)
         {
-            Graphics.DrawText($"Entity overlay: waiting ({GameController.Status})", origin, Color.Orange);
+            Graphics.DrawText($"Entity Overlay: waiting ({GameController.Status})", origin, Color.Orange);
             return;
         }
 
         var hovered = GameController.HoveredEntity;
         var hoverText = hovered is not null ? FormatLabel(hovered, includeId: false) : ingame.HoveredEntityAddress != 0 ? $"id {ingame.HoveredEntityId}" : "-";
         Graphics.DrawText(
-            $"Entity overlay: camera {(ingame.HasCamera ? "ok" : "none")}   screen {ingame.ScreenSize.X:0}x{ingame.ScreenSize.Y:0}   hover {hoverText}",
+            $"Entity Overlay: camera {(ingame.HasCamera ? "ok" : "none")}   screen {ingame.ScreenSize.X:0}x{ingame.ScreenSize.Y:0}   hover {hoverText}",
             origin, Color.White);
 
         var open = string.Join(", ", ingame.Ui.Where(kv => kv.Value.IsVisible).Select(kv => kv.Key).OrderBy(k => k));

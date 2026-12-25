@@ -8,15 +8,15 @@ namespace MinionTracker;
 public sealed class MinionTrackerSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
-    [Menu("Panel X")] public RangeNode<int> X { get; set; } = new(20, 0, 3840);
-    [Menu("Panel Y")] public RangeNode<int> Y { get; set; } = new(260, 0, 2160);
+    [Menu("Panel X")] [Section("Panel")] public RangeNode<int> X { get; set; } = new(20, 0, 3840);
+    [Menu("Panel Y")] [Section("Panel")] public RangeNode<int> Y { get; set; } = new(260, 0, 2160);
     [Menu("Hide when empty", "Do not draw the panel when no minions/deployed entities are active")]
-    public ToggleNode HideWhenEmpty { get; set; } = new(true);
+    [Section("Panel")] public ToggleNode HideWhenEmpty { get; set; } = new(true);
     [Menu("Alert on minion drop", "Log and optionally beep when total deployed count decreases")]
-    public ToggleNode AlertOnDrop { get; set; } = new(false);
+    [Section("Alerts")] public ToggleNode AlertOnDrop { get; set; } = new(false);
     [Menu("Alert sound", "Play a beep via PluginNotifier when total count drops")]
-    public ToggleNode AlertSound { get; set; } = new(true);
-    [Menu("Text colour")] public ColorNode TextColor { get; set; } = new(Color.FromArgb(255, 190, 235, 255));
+    [Section("Alerts")] public ToggleNode AlertSound { get; set; } = new(true);
+    [Menu("Text colour")] [Section("Panel")] public ColorNode TextColor { get; set; } = new(Color.FromArgb(255, 190, 235, 255));
 }
 
 /// <summary>
@@ -30,7 +30,7 @@ public sealed class MinionTrackerPlugin : BaseSettingsPlugin<MinionTrackerSettin
     private volatile Snapshot _snapshot = new(0, Array.Empty<(string, int)>());
     private int _previousTotal;
 
-    public override string PluginName => "Minion tracker";
+    public override string PluginName => "Minion Tracker";
 
     public override void AreaChange(int areaChangeCount)
     {

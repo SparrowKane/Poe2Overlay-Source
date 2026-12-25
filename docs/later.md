@@ -3,15 +3,15 @@
 Things the owner has mentioned returning to (see `AGENTS.md`).
 
 - Always at the top of the list: general performance, compatibility, functionality and bug fixes.
-- Threat warnings: ask for `data/ThreatWarnings.log`, tune the rules, add boss aids, then remove the log.
-- Stash search: check unique item names in game.
+- Threat Warnings: ask for `data/ThreatWarnings.log`, tune the rules, add boss aids, then remove the log.
+- Stash Search: check unique item names in game.
 - Stash tab names (not read yet). The owner cannot rename tabs for now; a distinctive name would help find them in
   memory. Tab affinities can be changed, if useful.
-- Item overlay, later from NinjaPricer: prices in Ritual, merchant, trade and Currency Exchange windows; sound alerts by
-  value; switches to skip pricing by item type; matching the league to the character; values in Stash search results.
+- Item Overlay, later from NinjaPricer: prices in Ritual, merchant, trade and Currency Exchange windows; sound alerts by
+  value; switches to skip pricing by item type; matching the league to the character; values in Stash Search results.
 - Check whether GGG has added PoE2 stash access to its web API (PoE1 only as of 2026-12-24). The owner's goal is full
   guild stash information, including its total value, without opening each tab. No caching of viewed tabs for now.
-- Item overlay ground values: a baseline compared with the league's overall economy, if useful; the minimum is set by
+- Item Overlay ground values: a baseline compared with the league's overall economy, if useful; the minimum is set by
   hand for now. Perfect rolls judging awaits a perfect-roll unique.
 - Check what information can be accessed for the Currency Exchange and for player shop tabs.
 - Like HighlightedItems (PoE1 ExileApi): move all inventory items into the stash tab being viewed, with a toggle to
@@ -26,13 +26,13 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 - Check the console's `glory` command in game (current Glory against the skill icons; see `docs/glory-notes.md`). Required Glory can be added once that works. The owner could not test it on 2026-12-23.
 - Input Limiter in game: the settings page says it is counting input and watching the game log; the kick line is in the PoE2 `logs/Client.txt` (seen so far only in PoE1 reports); after a real kick, the warning counts look right.
 - Plugin candidates suggested after the map plugin, not yet approved: HealthBars
-  against Monster overlay; PickIt (the sender cannot move the mouse).
+  against Monster Overlay; PickIt (the sender cannot move the mouse).
 
 - Look into adding controller support (owner, 2026-12-24). The controller layout puts some panels elsewhere in the UI.
 
 - Remind the owner: after meeting an Azmerian Spirit, send `data/AreaMap.log` (needed for spirit labels).
 
-- Remove the temporary **Test star on uniques** switch in Item overlay once the equipped toggle and the
+- Remove the temporary **Test star on uniques** switch in Item Overlay once the equipped toggle and the
   perfect-roll judging have been checked in game.
 
 ## Ideas

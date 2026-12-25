@@ -93,10 +93,28 @@ Every new or changed plugin drawing must scale with the game window (see "Window
 
 - Keep the plugin list small. Before creating a plugin, check whether an existing one covers a similar function, and
   extend it or merge the two into one hybrid plugin. This applies to all plugins, not only temporary ones.
-- What is drawn on or about items belongs in Item overlay (`plugins/ItemOverlay`): stash, inventory, reward, trade and
+- What is drawn on or about items belongs in Item Overlay (`plugins/ItemOverlay`): stash, inventory, reward, trade and
   other windows. The same information looks the same everywhere, using its shared value colors and price box style.
-- Group a plugin's settings into collapsible sections (`[Submenu(CollapsedByDefault = true)]` on a nested class) once it
-  has more than one area. When settings are moved or plugins merged, carry the saved values over.
+- Group a plugin's settings into collapsible sections once it has more than one area. `[Section("Name")]` on a property
+  only changes the menu, so prefer it; `[Submenu(CollapsedByDefault = true)]` on a nested class also nests the saved file.
+
+## Settings survive changes
+
+Nothing the owner has set up should need setting again. When plugins are merged or renamed, or settings are moved or
+renamed, import the previously set values accurately (including whether each plugin was on), and check every old setting
+has a destination.
+
+## Text shown to the user
+
+- Use British English spelling in everything displayed or written for reading: menus, on-screen text, console and log
+  lines, and documents ("colour", "realise", "centre"). Code identifiers may keep American spelling.
+- Write plugin names and settings section headings in title case, with small words such as "and", "or", "of" and "the"
+  in lower case unless first: "Item Overlay", "Price Boxes and Value Colours".
+
+## Settings window
+
+All text in the program window wraps to fit. Draw settings through `SettingsUi` where possible. A new child window or
+scrolling table starts without wrapping, so push `ImGui.PushTextWrapPos(0f)` inside it.
 
 ## Temporary testing plugins
 
@@ -145,7 +163,7 @@ Use these for useful information whenever possible:
 - GameHelper: https://github.com/MordWraith/Gamehelper
 - ExileApi-Compiled: https://github.com/exApiTools/ExileApi-Compiled
 - ExileCore2: https://github.com/exCore2/ExileCore2
-- NinjaPricer (price displays; Item overlay mimics it): https://github.com/exCore2/NinjaPricer
+- NinjaPricer (price displays; Item Overlay mimics it): https://github.com/exCore2/NinjaPricer
 - PoE2DB: https://poe2db.tw/us/
 - Path of Exile 2 wiki: https://www.poe2wiki.net/
 - Official patch notes: https://pathofexile2.com/community/patch-notes/new (needs JavaScript; if it cannot be read,

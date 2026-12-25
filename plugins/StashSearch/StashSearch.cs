@@ -44,7 +44,7 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
     private IReadOnlyList<InventoryInfo> _extra = Array.Empty<InventoryInfo>();
     private long _nextExtraRead;
 
-    public override string PluginName => "Stash search";
+    public override string PluginName => "Stash Search";
 
     public override void AreaChange(int areaChangeCount)
     {

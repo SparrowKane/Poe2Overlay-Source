@@ -31,7 +31,7 @@ public sealed partial class ItemOverlayPlugin
 
     private sealed record ItemFacts(string Name, string BaseName, string Unique, int Stack, bool IsUnique);
 
-    private sealed record ItemLabel(Vector3 WorldPos, string Text, Color Color, bool IsImportant, bool Pointed, string Value, double Worth);
+    private sealed record ItemLabel(Vector3 WorldPos, string Name, string Details, Color Color, bool IsImportant, bool Pointed, string Value, double Worth);
 
     private readonly ConcurrentDictionary<Entity, byte> _worldItems = new();
     private readonly HashSet<uint> _alertedIds = new();
@@ -110,20 +110,21 @@ public sealed partial class ItemOverlayPlugin
             // Watched items are shown at any distance, whatever the rarity switches say.
             if (!isWatched && (dist > maxDistance || !Wanted(rarity, isCurrency, gem))) continue;
 
-            var text = stack > 1 ? $"{name} x{stack}" : name;
+            var details = stack > 1 ? $" x{stack}" : "";
             if (Ground.ShowDropLevel.Value && baseComp?.RePoEItem is { DropLevel: > 0 } info)
-                text += $" (lvl {info.DropLevel})";
+                details += $" (lvl {info.DropLevel})";
 
             var color = ColorFor(rarity, isCurrency, gem);
             var important = isWatched || rarity == Rarity.Unique || isCurrency || gem != GemKind.None;
-            var label = new ItemLabel(pos, text, color, important, isWatched && Ground.LineToWatched.Value, valueText, best);
-            next.Add(Ground.ShowDistance.Value ? label with { Text = $"{text} ({dist:0})" } : label);
+            var shownName = Named(isWatched, best, minimum) ? name : "";
+            var label = new ItemLabel(pos, shownName, details, color, important, isWatched && Ground.LineToWatched.Value, valueText, best);
+            next.Add(Ground.ShowDistance.Value ? label with { Details = $"{details} ({dist:0})" } : label);
 
             if (isWatched)
             {
                 seen.Add(entity.Id);
                 var replaced = _remembered
-                    .Where(m => m.Key != entity.Id && m.Value.Label.Text == text
+                    .Where(m => m.Key != entity.Id && m.Value.Facts == facts
                         && !_worldItems.Keys.Any(e => e.Id == m.Key)
                         && Flat(m.Value.Label.WorldPos, pos) < SameDropDistance)
                     .Select(m => m.Key).ToList();
@@ -182,7 +183,8 @@ public sealed partial class ItemOverlayPlugin
             var distance = Ground.ShowDistance.Value ? $" ({dist:0})" : "";
             next.Add(memory.Label with
             {
-                Text = $"{memory.Label.Text} (remembered){distance}",
+                Name = Named(true, best, minimum) ? memory.Facts.Name : "",
+                Details = $"{memory.Label.Details} (remembered){distance}",
                 Pointed = Ground.LineToWatched.Value,
                 Value = worth.Length > 0 && Ground.ShowValue.Value ? $" [{worth}]" : "",
                 Worth = best,
@@ -209,6 +211,10 @@ public sealed partial class ItemOverlayPlugin
         return (listed, listed || asUnique || byValue, text, !enough, best);
     }
 
+    // Whether the label carries the item's name.
+    private bool Named(bool watched, double worth, double? minimum) => Ground.ShowName.Value
+        || (Ground.AlwaysNameImportant.Value && (watched || worth >= (minimum ?? Settings.Style.SemiValuableFrom.Value)));
+
     private static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.X, a.Y), new Vector2(b.X, b.Y));
 
     private void RenderGround()
@@ -228,17 +234,22 @@ public sealed partial class ItemOverlayPlugin
             if (label.Pointed && from is { } start)
                 Graphics.DrawLine(start, p, 2f * ratio.Y, label.Color);
 
+            // With names off and no value or other detail there is nothing to write; the line above is still drawn.
+            var text = (label.Name + label.Details).TrimStart();
+            var value = text.Length == 0 ? label.Value.TrimStart() : label.Value;
+            if (text.Length + value.Length == 0) continue;
+
             using var scaled = Graphics.At(p);
-            var textWidth = Graphics.MeasureText(label.Text).X;
-            var size = Graphics.MeasureText(label.Text + label.Value);
+            var textWidth = Graphics.MeasureText(text).X;
+            var size = Graphics.MeasureText(text + value);
             var box = new RectangleF(p.X - size.X * 0.5f - 4f, p.Y - size.Y - 12f, size.X + 8f, size.Y + 4f);
             Graphics.DrawBox(box, Color.FromArgb(205, 18, 18, 22));
             Graphics.DrawFrame(box, label.IsImportant ? label.Color : Color.FromArgb(180, 90, 90, 95));
-            Graphics.DrawText(label.Text, new Vector2(box.X + 4f, box.Y + 2f), label.Color);
-            if (label.Value.Length == 0) continue;
+            Graphics.DrawText(text, new Vector2(box.X + 4f, box.Y + 2f), label.Color);
+            if (value.Length == 0) continue;
             // The value takes the color of its worth; ordinary values keep the label's color.
             var valueColor = label.Worth >= Settings.Style.SemiValuableFrom.Value ? ColorsFor(label.Worth).Text : label.Color;
-            Graphics.DrawText(label.Value, new Vector2(box.X + 4f + textWidth, box.Y + 2f), valueColor);
+            Graphics.DrawText(value, new Vector2(box.X + 4f + textWidth, box.Y + 2f), valueColor);
         }
     }
 

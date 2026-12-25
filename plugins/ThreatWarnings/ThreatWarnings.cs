@@ -11,15 +11,15 @@ namespace ThreatWarnings;
 public sealed class ThreatWarningsSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
-    [Menu("On-death effects")] public ToggleNode OnDeath { get; set; } = new(true);
-    public ToggleNode Volatiles { get; set; } = new(true);
-    public ToggleNode Beacons { get; set; } = new(true);
+    [Menu("On-death effects")] [Section("Warnings")] public ToggleNode OnDeath { get; set; } = new(true);
+    [Section("Warnings")] public ToggleNode Volatiles { get; set; } = new(true);
+    [Section("Warnings")] public ToggleNode Beacons { get; set; } = new(true);
     [Menu("Other hazards", "Storms, meteors, vortexes, walls, siphons and mirages")]
-    public ToggleNode Other { get; set; } = new(true);
-    public RangeNode<int> Range { get; set; } = new(90, 30, 150);
-    [Menu("Circle size")] public RangeNode<int> Radius { get; set; } = new(150, 50, 500);
+    [Section("Warnings")] public ToggleNode Other { get; set; } = new(true);
+    [Section("Range and Size")] public RangeNode<int> Range { get; set; } = new(90, 30, 150);
+    [Menu("Circle size")] [Section("Range and Size")] public RangeNode<int> Radius { get; set; } = new(150, 50, 500);
     [Menu("Diagnostic log (temporary)", "New effect objects and rare monster modifiers, in data/ThreatWarnings.log")]
-    public ToggleNode Log { get; set; } = new(true);
+    [Section("Diagnostics")] public ToggleNode Log { get; set; } = new(true);
 }
 
 /// <summary>
@@ -51,7 +51,7 @@ public sealed class ThreatWarningsPlugin : BaseSettingsPlugin<ThreatWarningsSett
     private Task _writes = Task.CompletedTask;
     private long _nextScan;
 
-    public override string PluginName => "Threat warnings";
+    public override string PluginName => "Threat Warnings";
 
     public override void AreaChange(int areaChangeCount)
     {

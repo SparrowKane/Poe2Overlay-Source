@@ -50,10 +50,13 @@ public sealed class Graphics
     /// Scales the size of what is drawn around <paramref name="anchor"/> until disposed, without moving the anchor.
     /// For labels, bars and markers placed from game data.
     /// </summary>
-    public IDisposable At(Vector2 anchor)
+    public IDisposable At(Vector2 anchor) => At(anchor, 1f);
+
+    /// <summary>As <see cref="At(Vector2)"/>, also sized by <paramref name="zoom"/>, for drawings that follow something on screen.</summary>
+    public IDisposable At(Vector2 anchor, float zoom)
     {
         var previous = Raw;
-        Canvas = ScaledCanvas.Around(previous, anchor);
+        Canvas = ScaledCanvas.Around(previous, anchor, zoom);
         return new Restore(this, previous);
     }
 

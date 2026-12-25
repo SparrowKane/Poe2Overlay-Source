@@ -8,24 +8,24 @@ namespace XpBar;
 public sealed class XpBarSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new(true);
-    [Menu("Bar X")] public RangeNode<int> X { get; set; } = new(20, 0, 3840);
-    [Menu("Bar Y")] public RangeNode<int> Y { get; set; } = new(190, 0, 2160);
-    [Menu("Bar width")] public RangeNode<int> BarWidth { get; set; } = new(200, 50, 800);
-    [Menu("Bar height")] public RangeNode<int> BarHeight { get; set; } = new(12, 4, 40);
+    [Menu("Bar X")] [Section("Bar Layout and Colours")] public RangeNode<int> X { get; set; } = new(20, 0, 3840);
+    [Menu("Bar Y")] [Section("Bar Layout and Colours")] public RangeNode<int> Y { get; set; } = new(190, 0, 2160);
+    [Menu("Bar width")] [Section("Bar Layout and Colours")] public RangeNode<int> BarWidth { get; set; } = new(200, 50, 800);
+    [Menu("Bar height")] [Section("Bar Layout and Colours")] public RangeNode<int> BarHeight { get; set; } = new(12, 4, 40);
     [Menu("Show numbers", "Current and next-level experience, as in the in-game tooltip")]
-    public ToggleNode ShowNumbers { get; set; } = new(true);
-    [Menu("Show percent")] public ToggleNode ShowPercent { get; set; } = new(true);
-    [Menu("Percent decimals")] public RangeNode<int> PercentDecimals { get; set; } = new(1, 0, 3);
-    [Menu("Bar colour")] public ColorNode BarColor { get; set; } = new(Color.FromArgb(255, 200, 168, 48));
-    [Menu("Text colour")] public ColorNode TextColor { get; set; } = new(Color.FromArgb(255, 240, 220, 120));
+    [Section("Text")] public ToggleNode ShowNumbers { get; set; } = new(true);
+    [Menu("Show percent")] [Section("Text")] public ToggleNode ShowPercent { get; set; } = new(true);
+    [Menu("Percent decimals")] [Section("Text")] public RangeNode<int> PercentDecimals { get; set; } = new(1, 0, 3);
+    [Menu("Bar colour")] [Section("Bar Layout and Colours")] public ColorNode BarColor { get; set; } = new(Color.FromArgb(255, 200, 168, 48));
+    [Menu("Text colour")] [Section("Bar Layout and Colours")] public ColorNode TextColor { get; set; } = new(Color.FromArgb(255, 240, 220, 120));
     [Menu("Show XP/hour", "Rolling experience gain per hour for the current session")]
-    public ToggleNode ShowXpPerHour { get; set; } = new(true);
+    [Section("Session Statistics")] public ToggleNode ShowXpPerHour { get; set; } = new(true);
     [Menu("Show time to level", "Estimated time until next level at the current XP/hour rate")]
-    public ToggleNode ShowTimeToLevel { get; set; } = new(true);
+    [Section("Session Statistics")] public ToggleNode ShowTimeToLevel { get; set; } = new(true);
     [Menu("Show session XP", "Total experience gained since session start")]
-    public ToggleNode ShowSessionGained { get; set; } = new(false);
+    [Section("Session Statistics")] public ToggleNode ShowSessionGained { get; set; } = new(false);
     [Menu("Reset session", "Clears the current XP/hour timer and baseline")]
-    public ButtonNode ResetSession { get; set; } = new();
+    [Section("Session Statistics")] public ButtonNode ResetSession { get; set; } = new();
 }
 
 /// <summary>
@@ -46,7 +46,7 @@ public sealed class XpBarPlugin : BaseSettingsPlugin<XpBarSettings>
     private long _sessionStartAt;
     private volatile SessionSnapshot? _session;
 
-    public override string PluginName => "XP bar";
+    public override string PluginName => "XP Bar";
 
     public override bool Initialise()
     {

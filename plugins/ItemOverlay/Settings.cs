@@ -9,17 +9,17 @@ public sealed class ItemOverlaySettings : ISettings
     [Menu("Use poe.ninja prices", "Download prices from poe.ninja, at most hourly. The league is chosen on the Settings tab")]
     public ToggleNode UsePrices { get; set; } = new(true);
 
-    [Menu("Ground drops")]
+    [Menu("Ground Drops")]
     public GroundSettings Ground { get; set; } = new();
     [Menu("Stash")]
     public StashSettings Stash { get; set; } = new();
     [Menu("Inventory")]
     public InventorySettings Inventory { get; set; } = new();
-    [Menu("Hovered item")]
+    [Menu("Hovered Item")]
     public HoverSettings Hover { get; set; } = new();
-    [Menu("Perfect rolls")]
+    [Menu("Perfect Rolls")]
     public PerfectRollSettings PerfectRolls { get; set; } = new();
-    [Menu("Price boxes and value colors", "Used by every price the plugin draws")]
+    [Menu("Price Boxes and Value Colours", "Used by every price the plugin draws")]
     public ValueStyleSettings Style { get; set; } = new();
 }
 
@@ -49,6 +49,10 @@ public sealed class GroundSettings
     public RangeNode<int> ForgetDistance { get; set; } = new(500, 100, 2000);
     [Menu("Show value", "Add each priced item's value to its label")]
     public ToggleNode ShowValue { get; set; } = new(true);
+    [Menu("Show item name", "Put the item's name on its label")]
+    public ToggleNode ShowName { get; set; } = new(true);
+    [Menu("Always name watched and valuable items", "Even with Show item name off. Valuable: at least Minimum value, or Valuable from when that is empty")]
+    public ToggleNode AlwaysNameImportant { get; set; } = new(true);
     [Menu("Minimum value", "Such as 1ex, 5c or 1d. Priced items at or above it are watched. Empty: no minimum")]
     public TextNode MinimumValue { get; set; } = new("");
     [Menu("Show item drop level", "Append the base item's drop level (from RePoE) to each label")]
@@ -74,9 +78,11 @@ public sealed class StashSettings
     public ToggleNode ValuePanel { get; set; } = new(true);
     [Menu("Top items listed")]
     public RangeNode<int> TopItems { get; set; } = new(3, 0, 10);
-    [Menu("Panel X")]
+    [Menu("Move value panel", "Off: the panel sits in the top left corner of the game window")]
+    public ToggleNode MovePanel { get; set; } = new(false);
+    [Menu("Panel X"), ConditionalDisplay(nameof(MovePanel))]
     public RangeNode<int> PanelX { get; set; } = new(100, 0, 5000);
-    [Menu("Panel Y")]
+    [Menu("Panel Y"), ConditionalDisplay(nameof(MovePanel))]
     public RangeNode<int> PanelY { get; set; } = new(100, 0, 5000);
 }
 
@@ -118,7 +124,7 @@ public sealed class PerfectRollSettings
 [Submenu(CollapsedByDefault = true)]
 public sealed class ValueStyleSettings
 {
-    [Menu("Box height")]
+    [Menu("Price box size", "Height on a normal inventory slot; it shrinks with smaller slots")]
     public RangeNode<int> BoxHeight { get; set; } = new(15, 8, 40);
     [Menu("Boxes at the top of items", "Off: along the bottom")]
     public ToggleNode BoxesAtTop { get; set; } = new(false);
@@ -133,11 +139,11 @@ public sealed class ValueStyleSettings
     [Menu("Extremely valuable from (ex)")]
     public RangeNode<int> ExtraValuableFrom { get; set; } = new(500, 0, 100000);
     public ColorNode TextColor { get; set; } = new(Color.FromArgb(216, 216, 216));
-    [Menu("Valuable color")]
+    [Menu("Valuable colour")]
     public ColorNode SemiValuableColor { get; set; } = new(Color.FromArgb(0, 240, 56));
-    [Menu("Very valuable color")]
+    [Menu("Very valuable colour")]
     public ColorNode ValuableColor { get; set; } = new(Color.FromArgb(238, 130, 145));
-    [Menu("Extremely valuable color")]
+    [Menu("Extremely valuable colour")]
     public ColorNode ExtraValuableColor { get; set; } = new(Color.FromArgb(255, 166, 0));
     public ColorNode BackgroundColor { get; set; } = new(Color.Black);
     [Menu("Extremely valuable background")]

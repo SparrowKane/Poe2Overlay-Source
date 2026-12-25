@@ -117,7 +117,8 @@ public sealed partial class ItemOverlayPlugin
         var stash = Settings.Stash;
         var left = shown.Where(s => s.Left).Select(s => s.Item).ToList();
         if (stash.ValuePanel.Value && left.Any(i => i.Value is not null))
-            panels.Add(new ValuePanel(new Vector2(stash.PanelX.Value, stash.PanelY.Value),
+            // In the corner, the text starts just far enough in for its background to meet the window's edges.
+            panels.Add(new ValuePanel(stash.MovePanel.Value ? new Vector2(stash.PanelX.Value, stash.PanelY.Value) : new Vector2(4f, 2f),
                 PanelText("Stash", left, stash.TopItems.Value)));
 
         var inventory = Settings.Inventory;
@@ -252,21 +253,39 @@ public sealed partial class ItemOverlayPlugin
                 : Settings.Inventory.PriceBoxes.Value;
             if (!on) continue;
 
-            var top = style.BoxesAtTop.Value;
-            var anchor = new Vector2(shown.Box.X + shown.Box.Width / 2f, top ? shown.Box.Top : shown.Box.Bottom);
-            using var scaled = Graphics.At(anchor);
-            var height = (float)style.BoxHeight.Value;
-            // The box is as wide as the item, which is already in screen pixels.
-            var width = shown.Box.Width / HudScale.Ratio(GameController.ScreenSize).Y;
-            var box = new RectangleF(anchor.X - width / 2f, top ? anchor.Y : anchor.Y - height, width, height);
-            var colors = ColorsFor(value.Min);
-            Graphics.DrawBox(box, colors.Background);
-
             // "~" marks an item that could be one of several uniques; the lowest value is shown.
             var text = (value.Min == value.Max ? "" : "~") + frame.Prices.Format(value.Min);
+            var zoom = 1f;
+            if (Graphics.SupportsImGui) // the GDI window cannot resize text
+            {
+                var ratio = HudScale.Ratio(GameController.ScreenSize).Y;
+                zoom = PriceTextPixels(shown) / (NormalText * ratio);
+                // A long value on a small item is shrunk further, to stay inside it.
+                var wide = Graphics.MeasureText(text).X + 4f * ratio;
+                zoom = Math.Min(zoom, shown.Box.Width / wide);
+            }
+
+            var top = style.BoxesAtTop.Value;
+            var anchor = new Vector2(shown.Box.X + shown.Box.Width / 2f, top ? shown.Box.Top : shown.Box.Bottom);
+            using var scaled = Graphics.At(anchor, zoom);
             var size = Graphics.MeasureText(text);
-            Graphics.DrawText(text, new Vector2(anchor.X - size.X / 2f, box.Y + (height - size.Y) / 2f), colors.Text);
+            var box = new RectangleF(anchor.X - size.X / 2f - 2f, top ? anchor.Y : anchor.Y - size.Y - 2f, size.X + 4f, size.Y + 2f);
+            var colors = ColorsFor(value.Min);
+            Graphics.DrawBox(box, colors.Background);
+            Graphics.DrawText(text, new Vector2(box.X + 2f, box.Y + 1f), colors.Text);
         }
+    }
+
+    private const float NormalText = 13f;   // height of the overlay's text at the reference size
+    private const float SmallestText = 9f;  // smaller cannot be read
+    private const float NormalSlot = 52.7f; // width of an inventory slot, in pixels, on a 1080p window
+    private const float NormalBox = 15f;    // the default price box size
+
+    // Text height of a price box in screen pixels. It follows the item's slot size, so it shrinks in quad tabs.
+    private float PriceTextPixels(Shown shown)
+    {
+        var slot = Math.Min(shown.Box.Width / shown.Item.Width, shown.Box.Height / shown.Item.Height);
+        return Math.Max(SmallestText, NormalText * slot / NormalSlot * Settings.Style.BoxHeight.Value / NormalBox);
     }
 
     private void DrawValuePanel(ValuePanel panel)

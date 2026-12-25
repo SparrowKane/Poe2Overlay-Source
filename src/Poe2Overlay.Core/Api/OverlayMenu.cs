@@ -10,40 +10,40 @@ namespace Poe2Overlay.Core.Api;
 public sealed class CoreSettings
 {
     [Menu("Menu key", "Shows or hides this window. While it is open you can click it; otherwise the overlay is click-through.")]
-    public HotkeyNode MenuKey { get; set; } = new(Keys.Insert);
+    [Section("General")] public HotkeyNode MenuKey { get; set; } = new(Keys.Insert);
 
     [Menu("Overlay FPS limit", "How often the overlay is redrawn. Lower it if the game lags. Ignored with --gdi.")]
-    public RangeNode<int> OverlayFps { get; set; } = new(120, 30, 240);
+    [Section("General")] public RangeNode<int> OverlayFps { get; set; } = new(120, 30, 240);
 
     [Menu("Keep GUI visible unfocused", "Keep this settings window visible even when the game is not in focus.")]
-    public ToggleNode KeepGuiOnTop { get; set; } = new(false);
+    [Section("Window and Visibility")] public ToggleNode KeepGuiOnTop { get; set; } = new(false);
 
     [Menu("Keep plugins visible unfocused", "Keep plugin overlays and on-screen drawings visible even when the game is not in focus.")]
-    public ToggleNode KeepPluginsOnTop { get; set; } = new(false);
+    [Section("Window and Visibility")] public ToggleNode KeepPluginsOnTop { get; set; } = new(false);
 
     [Menu("Auto-reload plugins", "Watch the plugins/ folder and automatically reload plugins when a DLL changes.")]
-    public ToggleNode AutoReloadPlugins { get; set; } = new(false);
+    [Section("General")] public ToggleNode AutoReloadPlugins { get; set; } = new(false);
 
     [Menu("Close when the game closes", "Also applies when the game crashes. When off, the program stays open until you close its console window.")]
-    public ToggleNode CloseWithGame { get; set; } = new(true);
+    [Section("General")] public ToggleNode CloseWithGame { get; set; } = new(true);
 
     [Menu("Scale panels with the game window", "Panels keep the same share of the window as at the reference size.")]
-    public ToggleNode ScalePanels { get; set; } = new(true);
+    [Section("Scaling")] public ToggleNode ScalePanels { get; set; } = new(true);
 
     [Menu("Scale this window with the game window", "Resizes this window and its text along with the game window.")]
-    public ToggleNode ScaleMenu { get; set; } = new(true);
+    [Section("Scaling")] public ToggleNode ScaleMenu { get; set; } = new(true);
 
     [Menu("Reference width", "Window width your panel settings were made for. 0 takes the monitor's width.")]
-    public RangeNode<int> ReferenceWidth { get; set; } = new(0, 0, 7680);
+    [Section("Scaling")] public RangeNode<int> ReferenceWidth { get; set; } = new(0, 0, 7680);
 
     [Menu("Reference height", "Window height your panel settings were made for. 0 takes the monitor's height.")]
-    public RangeNode<int> ReferenceHeight { get; set; } = new(0, 0, 4320);
+    [Section("Scaling")] public RangeNode<int> ReferenceHeight { get; set; } = new(0, 0, 4320);
 
     [Menu("League", "The league that prices and other league data are taken from, for every plugin")]
-    public ListNode League { get; set; } = new(PriceService.CurrentLeague);
+    [Section("League and Prices")] public ListNode League { get; set; } = new(PriceService.CurrentLeague);
 
     [Menu("Contact for poe.ninja", "Sent with each price request so poe.ninja can reach you")]
-    public TextNode PriceContact { get; set; } = new(PriceService.DefaultContact);
+    [Section("League and Prices")] public TextNode PriceContact { get; set; } = new(PriceService.DefaultContact);
 
     public bool PriceSettingsImported { get; set; }
 
@@ -271,7 +271,7 @@ public sealed class OverlayMenu
             // A saved tab whose plugin is missing shows Settings, but is kept for when the plugin returns.
             var activePlugin = showDiagnostics
                 ? null
-                : settingsPlugins.FirstOrDefault(p => string.Equals(p.Name, _core.SelectedTab, StringComparison.Ordinal));
+                : settingsPlugins.FirstOrDefault(p => string.Equals(p.Name, _core.SelectedTab, StringComparison.OrdinalIgnoreCase));
 
             // Left sidebar: Settings tab, optional Diagnostics tab, separator, search filter, then plugin tabs.
             if (ImGui.BeginChild("##sidebar", new Vector2(180 * _menuScale, 0), ImGuiChildFlags.Borders))
@@ -308,7 +308,7 @@ public sealed class OverlayMenu
                             !sp.Name.Contains(_pluginFilter, StringComparison.OrdinalIgnoreCase))
                             continue;
 
-                        var selected = string.Equals(_core.SelectedTab, sp.Name, StringComparison.Ordinal);
+                        var selected = string.Equals(_core.SelectedTab, sp.Name, StringComparison.OrdinalIgnoreCase);
                         var isDisabled = sp is IPlugin pluginRef && _pluginLoader?.IsDisabled(pluginRef) == true;
                         if (isDisabled) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.45f, 0.45f, 1f));
                         if (ImGui.Selectable($"{sp.Name}##tab_{sp.Name}", selected))
@@ -324,6 +324,7 @@ public sealed class OverlayMenu
             // Right pane: active tab's settings.
             if (ImGui.BeginChild("##content", Vector2.Zero, ImGuiChildFlags.Borders))
             {
+                ImGui.PushTextWrapPos(0f); // text wraps at the right edge, plugins' own settings text included
                 if (showDiagnostics && _pluginLoader is not null)
                 {
                     DrawDiagnostics(_pluginLoader);
@@ -366,6 +367,7 @@ public sealed class OverlayMenu
                     }
                     ImGui.PopID();
                 }
+                ImGui.PopTextWrapPos();
             }
             ImGui.EndChild();
         }
@@ -448,6 +450,7 @@ public sealed class OverlayMenu
                 ImGui.TableSetupColumn("Faults", ImGuiTableColumnFlags.WidthFixed, 68 * _menuScale);
                 ImGui.TableSetupColumn("Last Error / Actions", ImGuiTableColumnFlags.WidthStretch);
                 ImGui.TableHeadersRow();
+                ImGui.PushTextWrapPos(0f); // wraps at each column's edge
 
                 foreach (var (plugin, d) in snapshots)
                 {
@@ -458,7 +461,7 @@ public sealed class OverlayMenu
                     var meta = PluginLoader.GetMetadata(plugin);
                     ImGui.TextUnformatted(plugin.Name);
                     if (meta is not null && ImGui.IsItemHovered())
-                        ImGui.SetTooltip($"{plugin.Name} v{meta.Version} by {meta.Author}\nAPI: {meta.ApiKind}\nCaps: {meta.Capabilities}\nTicks: {d.TickCount}  Renders: {d.RenderCount}");
+                        SettingsUi.Tooltip($"{plugin.Name} v{meta.Version} by {meta.Author}\nAPI: {meta.ApiKind}\nCaps: {meta.Capabilities}\nTicks: {d.TickCount}  Renders: {d.RenderCount}");
 
                     ImGui.TableSetColumnIndex(1);
                     if (d.IsDisabled)
@@ -501,6 +504,7 @@ public sealed class OverlayMenu
                     ImGui.PopID();
                 }
 
+                ImGui.PopTextWrapPos();
                 ImGui.EndTable();
             }
         }
@@ -525,8 +529,9 @@ public sealed class OverlayMenu
             if (ImGui.SmallButton("Clear logs"))
                 logBuffer.Clear();
 
-            if (ImGui.BeginChild("##diag_logs", Vector2.Zero, ImGuiChildFlags.Borders, ImGuiWindowFlags.HorizontalScrollbar))
+            if (ImGui.BeginChild("##diag_logs", Vector2.Zero, ImGuiChildFlags.Borders))
             {
+                ImGui.PushTextWrapPos(0f);
                 if (filtered.Length == 0)
                 {
                     ImGui.TextDisabled(lines.Length == 0 ? "(no log entries yet)" : "(no matching log entries)");
@@ -538,6 +543,7 @@ public sealed class OverlayMenu
                     if (ImGui.GetScrollY() >= ImGui.GetScrollMaxY())
                         ImGui.SetScrollHereY(1.0f);
                 }
+                ImGui.PopTextWrapPos();
             }
             ImGui.EndChild();
         }
@@ -559,7 +565,20 @@ public static class SettingsUi
 
     public static void Draw(object settings)
     {
-        foreach (var p in SettingsStore.Properties(settings.GetType()))
+        // Settings without a section come first, then each section in the order it is first named.
+        var properties = SettingsStore.Properties(settings.GetType()).ToList();
+        DrawProperties(settings, properties.Where(p => p.GetCustomAttribute<SectionAttribute>() is null));
+        foreach (var section in properties.GroupBy(p => p.GetCustomAttribute<SectionAttribute>()?.Name))
+        {
+            if (section.Key is null || !ImGui.TreeNodeEx(section.Key + "##section_" + section.Key)) continue;
+            DrawProperties(settings, section);
+            ImGui.TreePop();
+        }
+    }
+
+    private static void DrawProperties(object settings, IEnumerable<PropertyInfo> properties)
+    {
+        foreach (var p in properties)
         {
             if (!ShouldDisplay(settings, p)) continue;
 
@@ -580,7 +599,7 @@ public static class SettingsUi
 
                 var flags = submenu.CollapsedByDefault ? ImGuiTreeNodeFlags.None : ImGuiTreeNodeFlags.DefaultOpen;
                 var open = ImGui.TreeNodeEx(label + "##" + p.Name, flags);
-                if (menu?.Tooltip is not null && ImGui.IsItemHovered()) ImGui.SetTooltip(menu.Tooltip);
+                if (menu?.Tooltip is not null && ImGui.IsItemHovered()) Tooltip(menu.Tooltip);
                 if (open)
                 {
                     ImGui.PushID(p.Name);
@@ -622,31 +641,59 @@ public static class SettingsUi
         return true;
     }
 
+    /// <summary>A tooltip that wraps long text, so it stays on screen.</summary>
+    internal static void Tooltip(string text)
+    {
+        ImGui.BeginTooltip();
+        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 30f);
+        ImGui.TextUnformatted(text);
+        ImGui.PopTextWrapPos();
+        ImGui.EndTooltip();
+    }
+
+    // ImGui does not wrap a widget's own label, so it is drawn as text beside the widget. True when the label is clicked.
+    private static bool Label(string label, string? tooltip)
+    {
+        if (tooltip is not null && ImGui.IsItemHovered()) Tooltip(tooltip); // over the widget itself
+        ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
+        ImGui.TextUnformatted(label);
+        return ImGui.IsItemClicked();
+    }
+
+    // Leaves half the width for the label of a slider or box.
+    private static void HalfWidth() => ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.5f);
+
     private static void DrawNode(ISettingNode node, string label, string id, string? tooltip)
     {
-        var imguiLabel = label + "##" + id;
+        var hidden = "##" + id;
         switch (node)
         {
             case ToggleNode t:
-                { var v = t.Value; if (ImGui.Checkbox(imguiLabel, ref v)) t.Value = v; break; }
+                {
+                    var v = t.Value;
+                    if (ImGui.Checkbox(hidden, ref v)) t.Value = v;
+                    if (Label(label, tooltip)) t.Value = !t.Value;
+                    break;
+                }
             case RangeNode<int> ri:
-                { var v = ri.Value; if (ImGui.SliderInt(imguiLabel, ref v, ri.Min, ri.Max)) ri.Value = v; break; }
+                { var v = ri.Value; HalfWidth(); if (ImGui.SliderInt(hidden, ref v, ri.Min, ri.Max)) ri.Value = v; Label(label, tooltip); break; }
             case RangeNode<float> rf:
-                { var v = rf.Value; if (ImGui.SliderFloat(imguiLabel, ref v, rf.Min, rf.Max)) rf.Value = v; break; }
+                { var v = rf.Value; HalfWidth(); if (ImGui.SliderFloat(hidden, ref v, rf.Min, rf.Max)) rf.Value = v; Label(label, tooltip); break; }
             case ColorNode c:
                 {
                     var col = c.Value;
                     var v = new Vector4(col.R / 255f, col.G / 255f, col.B / 255f, col.A / 255f);
-                    if (ImGui.ColorEdit4(imguiLabel, ref v))
+                    HalfWidth();
+                    if (ImGui.ColorEdit4(hidden, ref v))
                         c.Value = Color.FromArgb((int)(v.W * 255f + 0.5f), (int)(v.X * 255f + 0.5f), (int)(v.Y * 255f + 0.5f), (int)(v.Z * 255f + 0.5f));
+                    Label(label, tooltip);
                     break;
                 }
             case HotkeyNode h:
                 {
-                    ImGui.TextUnformatted(label);
-                    ImGui.SameLine();
                     var capturing = ReferenceEquals(_capturing, h);
-                    if (ImGui.Button((capturing ? "Press a key (Esc cancels)" : h.Value.ToString()) + "##" + id)) _capturing = h;
+                    if (ImGui.Button((capturing ? "Press a key (Esc cancels)" : h.Value.ToString()) + hidden)) _capturing = h;
+                    Label(label, tooltip);
                     if (capturing)
                     {
                         var key = Input.FirstPressedKey();
@@ -655,21 +702,23 @@ public static class SettingsUi
                     break;
                 }
             case TextNode tx:
-                { var v = tx.Value ?? ""; if (ImGui.InputText(imguiLabel, ref v, 256)) tx.Value = v; break; }
+                { var v = tx.Value ?? ""; HalfWidth(); if (ImGui.InputText(hidden, ref v, 256)) tx.Value = v; Label(label, tooltip); break; }
             case ListNode l when l.Values.Count > 0:
                 {
                     var index = Math.Max(0, l.Values.IndexOf(l.Value));
-                    if (ImGui.Combo(imguiLabel, ref index, l.Values.ToArray(), l.Values.Count)) l.Value = l.Values[index];
+                    HalfWidth();
+                    if (ImGui.Combo(hidden, ref index, l.Values.ToArray(), l.Values.Count)) l.Value = l.Values[index];
+                    Label(label, tooltip);
                     break;
                 }
             case ButtonNode b:
-                if (ImGui.Button(imguiLabel)) b.Press();
+                if (ImGui.Button(label + hidden)) b.Press();
                 break;
             default:
                 ImGui.TextDisabled(label);
                 break;
         }
-        if (tooltip is not null && ImGui.IsItemHovered()) ImGui.SetTooltip(tooltip);
+        if (tooltip is not null && ImGui.IsItemHovered()) Tooltip(tooltip);
     }
 
     private static string Humanize(string name)
@@ -680,6 +729,6 @@ public static class SettingsUi
             if (i > 0 && char.IsUpper(name[i]) && !char.IsUpper(name[i - 1])) sb.Append(' ');
             sb.Append(i > 0 && sb.Length > 0 && sb[^1] == ' ' ? char.ToLowerInvariant(name[i]) : name[i]);
         }
-        return sb.ToString();
+        return sb.ToString().Replace("Color", "Colour").Replace("color", "colour").Replace("Center", "Centre").Replace("center", "centre");
     }
 }

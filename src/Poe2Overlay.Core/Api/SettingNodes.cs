@@ -126,6 +126,17 @@ public class MenuAttribute : Attribute
     public MenuAttribute(string name, string? tooltip = null) { Name = name; Tooltip = tooltip; }
 }
 
+/// <summary>
+/// Draws the setting under a collapsible heading with this title, shared by every setting that names it. Only the menu is
+/// affected: the settings file keeps the same layout, so adding or changing a section loses no saved values.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class SectionAttribute : Attribute
+{
+    public string Name { get; }
+    public SectionAttribute(string name) => Name = name;
+}
+
 /// <summary>Marks a nested settings class (or property holding one) as a collapsible submenu in SettingsUi.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Property)]
 public class SubmenuAttribute : Attribute
