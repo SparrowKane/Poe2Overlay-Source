@@ -4,12 +4,23 @@ Things the owner has mentioned returning to (see `AGENTS.md`).
 
 - Always at the top of the list: general performance, compatibility, functionality and bug fixes.
 - Threat warnings: ask for `data/ThreatWarnings.log`, tune the rules, add boss aids, then remove the log.
-- Stash search: confirm guild columns and rows and the totals in game; shorten the guild scan (about 30 seconds) and
-  keep its reads out of the performance log; better names for found guild tabs; unique item names.
+- Stash search: confirm the totals in game; check unique item names in game.
 - Stash tab names (not read yet). The owner cannot rename tabs for now; a distinctive name would help find them in
   memory. Tab affinities can be changed, if useful.
-- Remove the temporary `invscan` console command; guild search no longer needs it.
 - Stash pricing is a possible follow-up.
+- Check whether GGG has added PoE2 stash access to its web API (PoE1 only as of 2026-12-24). The owner's goal is full
+  guild stash information, including its total value, without opening each tab. No caching of viewed tabs for now.
+- Unique drop alert: label a valuable unique that drops unidentified, identified by its art, with a line or arrow
+  towards it. First compare with similar functions in ExileCore2 and GameHelper plugins (for example NinjaPricer, if
+  it still exists). Only items the game has loaded around the player can be pointed to. Uniques sharing art (Requiem /
+  Elysium; Guiding Palm and its Heart, Eye and Mind forms) should show both names.
+- Prices from poe.ninja: check whether this is possible here, as NinjaPricer did for PoE1 on ExileApi. Wanted: the
+  Economy data, pages of the form `https://poe.ninja/poe2/economy/<league>/<category>`; league now
+  `conquerorsofwraeclast`; categories such as `currency`, `fragments`, `essences`, `idols`.
+- Check what information can be accessed for the Currency Exchange and for player shop tabs.
+- Like HighlightedItems (PoE1 ExileApi): move all inventory items into the stash tab being viewed, with a toggle to
+  ignore any chosen inventory slot; if possible also into the guild stash tab being viewed. It sends input, so it goes
+  through the shared sender and Input Limiter. Several moves from one key press breaks GGG's one-action rule.
 - Porting or adapting ExileCore2 plugins, as well as GameHelper2 ones, into new hybrid plugins for this project.
 - In-game checks below are skipped for now (owner, 2026-12-24).
 - The performance log (`LogSpikes` in the Host's `Program.cs`) is wanted at least temporarily.

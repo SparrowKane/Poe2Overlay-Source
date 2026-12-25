@@ -220,6 +220,9 @@ public sealed class GameController
         var repoe = baseComponent?.RePoEItem;
         var slot = FindSlot(item.Address);
         var mods = ReadMods(item);
+        var art = item.Rarity == Rarity.Unique
+            ? item.GetComponent<Poe2Overlay.Core.Entities.Components.RenderItem>()?.ResourcePath ?? string.Empty
+            : string.Empty;
 
         return new ItemDetails(
             item.Address,
@@ -232,7 +235,11 @@ public sealed class GameController
             mods,
             Resolve(repoe, mods, slot),
             type,
-            repoe);
+            repoe)
+        {
+            ArtPath = art,
+            UniqueName = art.Length > 0 && RePoEData.TryGetUniqueName(art, out var unique) ? unique : string.Empty,
+        };
     }
 
     /// <summary>The same for an item entity address, such as <see cref="InventoryItemInfo.ItemEntityAddress"/>.</summary>

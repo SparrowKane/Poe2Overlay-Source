@@ -36,4 +36,13 @@ foreach ($file in $optionalFiles) {
     }
 }
 
+# Unique item names by art path (used by Stash search); taken from the repository the site is built from.
+try {
+    $dest = Join-Path $TargetDir "uniques.json"
+    Write-Host "Downloading (optional) uniques.json -> $dest"
+    Invoke-WebRequest -Uri "https://raw.githubusercontent.com/repoe-fork/poe2/master/data/uniques.json" -OutFile $dest -UseBasicParsing
+} catch {
+    Write-Warning "Skipping optional uniques.json ($($_.Exception.Message))"
+}
+
 Write-Host "Done. Restart Poe2Overlay.Host to load updated RePoE data."

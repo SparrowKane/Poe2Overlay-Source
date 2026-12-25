@@ -125,7 +125,7 @@ and `GameHelper.RemoteObjects` (`GameHelperCore` with `GetLocalPlayerLife`/`GetL
 See `plugins/GameHelper2Demo` for a minimal template. It and `plugins/ExileCore2Demo` draw nothing.
 
 ## RePoE PoE2 static data
-Run `scripts/update-repoe.ps1` to download `world_areas.json`, `base_items.json`, and `buffs.json` (plus optional `mods.json` and `stats.json`) from `https://repoe-fork.github.io/poe2/` into `data/repoe/`.
+Run `scripts/update-repoe.ps1` to download `world_areas.json`, `base_items.json`, and `buffs.json` (plus optional `mods.json` and `stats.json`) from `https://repoe-fork.github.io/poe2/` into `data/repoe/`, and `uniques.json` from the `repoe-fork/poe2` repository on GitHub.
 The Host loads whichever files exist at startup via `RePoEData` (loading makes no network calls). Use `repoe`, `repoe area <id>`, `repoe item <metadataId>`, or `repoe buff <id>` in the console to inspect loaded entries.
 
 ## PoE2 Schema v7 Structs & Readers
@@ -235,13 +235,15 @@ Plugins are not loaded until `verify` has passed with no failures for the curren
 ## Stash search
 `plugins/StashSearch` ("Stash search", off until enabled) searches the items in your stash tabs. It only reads. Open
 its page in the settings window and type; every word must appear in the item's name, base type, path, rarity, mod ids
-or affix names. It does not search the stat text shown on an item, or unique and rare item names. Each result gives the
+or affix names. Unique items can also be found by name, worked out from their art (`data/repoe/uniques.json`); uniques
+that share art show both names. It does not search the stat text shown on an item, or rare item names. Each result gives the
 tab's position in the stash (counted from the first tab, worked out from the inventory id; tab folders are untested),
 column and row. Only tabs viewed in game are known, and guild stash tabs are not in the
 game's list of your inventories. By
-default 12x12 and 24x24 tabs are searched; turn on **Include other inventories** if a tab is missing. For the guild stash, view its tabs and press **Find guild stash tabs**. This scans memory for inventories outside your
-own list, so it may also include ones that are not guild tabs; results show them as "Found tab N" with the tab's size.
-Press it again after changing areas or viewing more tabs. **Show totals** lists how many of each
+default 12x12 and 24x24 tabs are searched; turn on **Include other inventories** if a tab is missing. For the guild stash, open each tab, sub-tab and page you want searched (the game loads each one only when opened,
+and forgets them when you change area) and press **Find guild stash tabs**. This scans memory for inventories outside your
+own list, so it may also include ones that are not guild tabs; results describe each by its size, most common item names and item count.
+The page shows how long the scan took. Press it again after opening more tabs or pages. **Show totals** lists how many of each
 item there are, among the matches or, with nothing typed, in every viewed tab. Nothing is read unless the page is open
 with something typed or totals switched on.
 
@@ -290,7 +292,6 @@ mods [hexaddr]        BaseItemType, granted skills and decoded mods on hovered e
     reloadoffsets         reload config/offsets.json at runtime without restarting
     serverdata            local player ServerData, inventories, and items (with RePoE, stack, charges)
     inventory [id]        same as serverdata, optionally filtered to one inventory id
-    invscan               temporary: scan memory for all inventories, saved to data/InventoryScan.log
     inspect <mode>        live component checks: worlditems | shrines | portals | actor | monoliths | doors
     uihover [sec]         scan InGameState for UI-hover candidates while hovering an inventory item or loot label
     repoe [area|item|buff <id>]  inspect loaded offline RePoE PoE2 data

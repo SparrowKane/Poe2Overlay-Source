@@ -246,7 +246,6 @@ void RunCommands()
                 case "uihover": UiHoverCommand(parts); break;
                 case "entities": EntitiesCommand(parts); break;
                 case "heapscan": HeapScanCommand(); break;
-                case "invscan": InventoryScanCommand(); break;
                 case "unique": UniqueCommand(parts); break;
                 case "read": ReadCommand(parts); break;
                 case "snap": SnapCommand(parts); break;
@@ -260,7 +259,7 @@ void RunCommands()
 
 void PrintHelp() => Console.WriteLine(
     "Commands:  verify | state | player | buffs | ebuffs [hexaddr] | stats [max] | skills | glory [hexid] | mods [hexaddr] | baseprobe <hexaddr> | plugins [reload|resetall|reset <name>] | reloadoffsets\n" +
-    "           repoe [area|item|buff <id>] | serverdata | inventory [id] | invscan | inspect <worlditems|shrines|portals|actor|monoliths|doors> | uihover [sec]\n" +
+    "           repoe [area|item|buff <id>] | serverdata | inventory [id] | inspect <worlditems|shrines|portals|actor|monoliths|doors> | uihover [sec]\n" +
     "           updates [seen] | entities [max] | heapscan | unique [hexaddr] | read <hexaddr> <int|uint|long|float|ptr|str16|str8> | base | stamp [version]\n" +
     "           snap <component|all|0xaddr> [bytes] | diff [up]    (find which field changes in game, for example experience)");
 
@@ -1319,55 +1318,6 @@ void HeapScanCommand()
         var mana = e.ManaMax < 0 ? "-" : $"{e.ManaCurrent}/{e.ManaMax}";
         Console.WriteLine($"  0x{e.Address:X}   life {e.LifeCurrent}/{e.LifeMax}   mana {mana}{(e.InUse ? "   <- in use" : "")}");
     }
-}
-
-// Temporary, read only, for finding the guild stash: looks through the game's memory for every inventory object of the
-// same type as the player's own, including ones the player's inventory list does not hold.
-void InventoryScanCommand()
-{
-    var sd = ServerDataReader.Read(memory!, reader!);
-    if (sd is null || sd.Inventories.Count == 0) { Console.WriteLine($"No player inventories to compare with: {reader!.Status}"); return; }
-
-    // The type is recognised by the first pointer into the game's module near the start of the object.
-    var sample = sd.Inventories[0].Address;
-    var tagAt = -1;
-    nint tag = 0;
-    for (var off = 0; off <= 0x40 && tagAt < 0; off += 8)
-    {
-        var value = memory!.ReadPointer(sample + off);
-        if (value != 0 && memory.IsInMainModule(value)) { tagAt = off; tag = value; }
-    }
-    if (tagAt < 0) { Console.WriteLine("No type pointer found at the start of an inventory."); return; }
-
-    Console.WriteLine("Scanning the game's memory for inventories (this can take several seconds)...");
-    var known = sd.Inventories.GroupBy(i => i.Address).ToDictionary(g => g.Key, g => g.First().InventoryId);
-    var found = new List<(bool Known, string Line)>();
-    var empty = 0;
-
-    foreach (var hit in HeapScanner.FindQword(game!, (ulong)tag))
-    {
-        var address = hit - tagAt;
-        if (!ServerDataReader.LooksLikeInventory(memory!, address)) continue;
-
-        var isKnown = known.TryGetValue(address, out var id);
-        if (ServerDataReader.ReadInventory(memory!, reader!, address, isKnown ? id : 0) is not { } inventory) continue;
-        if (inventory.Items.Count == 0) { empty++; continue; }
-
-        var names = string.Join(", ", inventory.Items.Take(5).Select(i => i.DisplayName.Length > 0 ? i.DisplayName : i.Path));
-        var owner = isKnown ? $"player inventory {id}" : "NOT in the player's list";
-        found.Add((isKnown, $"0x{address:X}  {inventory.Columns}x{inventory.Rows}  items={inventory.Items.Count}  {owner}  {names}"));
-    }
-
-    var lines = new List<string>
-    {
-        $"Inventory scan {DateTime.Now:yyyy-MM-dd HH:mm:ss}: type at +0x{tagAt:X}, {found.Count} with items, {empty} empty, {known.Count} in the player's list.",
-    };
-    lines.AddRange(found.OrderBy(f => f.Known).Select(f => f.Line));
-
-    var path = Path.Combine(controller!.DataDirectory, "InventoryScan.log");
-    File.WriteAllLines(path, lines);
-    Console.WriteLine(lines[0]);
-    Console.WriteLine($"Saved to {path}");
 }
 
 void UniqueCommand(string[] p)

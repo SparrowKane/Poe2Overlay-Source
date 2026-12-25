@@ -19,4 +19,11 @@ public sealed record ItemDetails(
     IReadOnlyList<ItemMod> Mods,
     IReadOnlyList<GrantedSkill> GrantedSkills,
     BaseItemTypeInfo? BaseItemType,
-    RePoEBaseItem? RePoE);
+    RePoEBaseItem? RePoE)
+{
+    /// <summary>2D art path of a unique item; empty for other items.</summary>
+    public string ArtPath { get; init; } = "";
+
+    /// <summary>A unique item's name, worked out from its art; empty when not unique or the art is not in the data.</summary>
+    public string UniqueName { get; init; } = "";
+}

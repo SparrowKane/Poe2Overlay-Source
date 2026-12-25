@@ -147,12 +147,17 @@ public sealed class GameProcess : IDisposable
     {
         if (address == 0 || destination.IsEmpty) return false;
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var ok = NativeMethods.ReadProcessMemory(_handle, address, ref destination[0], destination.Length, out var read)
-                 && read == destination.Length;
+        var ok = TryReadUntimed(address, destination);
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         if (ms >= SlowReadMs) SlowRead?.Invoke(ms, destination.Length);
         return ok;
     }
+
+    /// <summary><see cref="TryRead"/> without the slow-read report, for bulk scans.</summary>
+    internal bool TryReadUntimed(nint address, Span<byte> destination) =>
+        address != 0 && !destination.IsEmpty
+        && NativeMethods.ReadProcessMemory(_handle, address, ref destination[0], destination.Length, out var read)
+        && read == destination.Length;
 
     private const double SlowReadMs = 20;
 

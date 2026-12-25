@@ -32,13 +32,13 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
     private static readonly Results Empty = new("", Array.Empty<string>());
 
     // Searchable text per item, so each item's mods are read once while the page stays open.
-    private readonly Dictionary<(nint Address, string Path), (string Text, string Rarity)> _items = new();
+    private readonly Dictionary<(nint Address, string Path), (string Text, string Rarity, string UniqueName)> _items = new();
     private string _query = "";          // written by DrawSettings (UI thread), read by Tick
     private long _pageSeen;              // when the settings page was last drawn
     private volatile Results _results = Empty;
 
     // Inventories found outside the player's list (guild stash tabs). Written by the scan task, read by Tick.
-    private sealed record Scan(int AreaChange, IReadOnlyList<nint> Addresses, nint Type);
+    private sealed record Scan(int AreaChange, IReadOnlyList<nint> Addresses, nint Type, double Seconds);
     private volatile Scan? _scan;
     private volatile bool _scanRequested, _scanning;
     private IReadOnlyList<InventoryInfo> _extra = Array.Empty<InventoryInfo>();
@@ -78,13 +78,12 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
         int tabs = 0, searched = 0, pending = 0, matches = 0, budget = NewItemsPerTick;
         ReadExtra(data);
         var counted = new HashSet<nint>(); // an old copy of a tab must not count its items twice
-        var scanned = 0;
         foreach (var inventory in data.Inventories.OrderBy(i => i.InventoryId).Concat(_extra))
         {
             var found = inventory.InventoryId < 0;
             var carried = inventory.InventoryId == (int)InventoryId.MainInventory;
-            if (found) scanned++;
-            else if (carried ? !Settings.IncludeCarried.Value : !IsSearchable(inventory)) continue;
+            string? label = null; // worked out at the first match
+            if (!found && (carried ? !Settings.IncludeCarried.Value : !IsSearchable(inventory))) continue;
             if (!carried && inventory.Items.Count > 0) tabs++;
 
             foreach (var item in inventory.Items.OrderBy(i => i.SlotY).ThenBy(i => i.SlotX))
@@ -93,6 +92,7 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
 
                 // Totals of everything need no mods, so items are only examined when something is typed.
                 var rarity = "";
+                var unique = "";
                 if (terms.Length > 0)
                 {
                     var key = (item.ItemEntityAddress, item.Path);
@@ -102,13 +102,16 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
                         budget--;
                         if (GameController.GetItemInfo(item.ItemEntityAddress) is not { } info) continue;
                         var mods = string.Join(' ', info.Mods.Select(m => $"{m.Id} {m.Name}"));
-                        known = ($"{item.DisplayName} {info.BaseName} {info.RePoE?.ItemClass} {item.Path} {info.Rarity} {mods}", info.Rarity.ToString());
+                        if (info.ArtPath.Length > 0 && info.UniqueName.Length == 0)
+                            GameController.Log($"[stashsearch] no unique name for {item.DisplayName}, art {info.ArtPath}");
+                        known = ($"{info.UniqueName} {item.DisplayName} {info.BaseName} {info.RePoE?.ItemClass} {item.Path} {info.Rarity} {mods}", info.Rarity.ToString(), info.UniqueName);
                         _items[key] = known;
                     }
 
                     searched++;
                     if (!terms.All(t => known.Text.Contains(t, StringComparison.OrdinalIgnoreCase))) continue;
                     rarity = known.Rarity;
+                    unique = known.UniqueName.Length > 0 ? $"{known.UniqueName}, " : "";
                 }
                 else searched++;
 
@@ -121,13 +124,13 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
                 }
                 if (matches > MaxLines) continue;
 
-                var where = found ? $"Found tab {scanned} ({inventory.Columns}x{inventory.Rows})"
+                var where = found ? label ??= Describe(inventory)
                     : carried ? "Carried"
                     : inventory.InventoryId >= FirstStashInventoryId && IsTabSized(inventory)
                         ? $"Tab position {inventory.InventoryId - FirstStashInventoryId + 1}"
                         : $"Inventory {inventory.InventoryId}";
                 var stack = item.StackSize > 1 ? $" x{item.StackSize}" : "";
-                lines.Add($"{where}, column {item.SlotX + 1}, row {item.SlotY + 1}: {item.DisplayName}{stack} ({rarity})");
+                lines.Add($"{where}, column {item.SlotX + 1}, row {item.SlotY + 1}: {unique}{item.DisplayName}{stack} ({rarity})");
             }
         }
 
@@ -149,8 +152,9 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
         {
             try
             {
+                var timer = System.Diagnostics.Stopwatch.StartNew();
                 var (addresses, type) = ServerDataReader.FindUnlisted(GameController.Memory, GameController.Reader);
-                if (area == GameController.AreaChangeCount) _scan = new(area, addresses, type);
+                if (area == GameController.AreaChangeCount) _scan = new(area, addresses, type, timer.Elapsed.TotalSeconds);
                 _nextExtraRead = 0;
             }
             catch (Exception ex) { GameController.Log($"[stashsearch] scan failed: {ex.Message}"); }
@@ -178,6 +182,21 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
         _extra = extra;
     }
 
+    // Found tabs have no known name or position, so they are told apart by size and contents. The label does not depend
+    // on the order in memory, so it stays the same between scans while the contents do. Two alike pages can share one.
+    private static string Describe(InventoryInfo inventory)
+    {
+        var kinds = inventory.Items
+            .GroupBy(i => i.DisplayName.Length > 0 ? i.DisplayName : i.Path[(i.Path.LastIndexOf('/') + 1)..])
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => g.Key)
+            .ToList();
+        var names = string.Join(", ", kinds.Take(2));
+        if (kinds.Count > 2) names += $" +{kinds.Count - 2} more";
+        var count = inventory.Items.Count;
+        return $"{inventory.Columns}x{inventory.Rows} with {names} ({count} {(count == 1 ? "item" : "items")})";
+    }
+
     private bool IsSearchable(InventoryInfo inventory)
     {
         if (Enum.IsDefined((InventoryId)inventory.InventoryId)) return false; // worn gear, flasks, skills
@@ -200,7 +219,8 @@ public sealed class StashSearchPlugin : BaseSettingsPlugin<StashSearchSettings>
         Interlocked.Exchange(ref _pageSeen, Environment.TickCount64);
         if (_scanning) ImGui.TextUnformatted("Looking for guild stash tabs...");
         else if (ImGui.Button("Find guild stash tabs")) _scanRequested = true;
-        if (_scan is { } scan) ImGui.TextUnformatted($"Tabs found outside your own list: {scan.Addresses.Count}");
+        if (_scan is { } scan) ImGui.TextUnformatted($"Tabs and pages found outside your own list: {scan.Addresses.Count} (scan took {scan.Seconds:0.0} s)");
+        ImGui.TextUnformatted("Guild stash: open each tab and page first. Changing area clears them.");
         var query = _query;
         if (ImGui.InputText("Search", ref query, 100)) Volatile.Write(ref _query, query);
 

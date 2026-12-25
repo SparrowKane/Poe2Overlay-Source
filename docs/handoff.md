@@ -2,18 +2,24 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-24. Delivered as `Poe2Overlay-handoff.zip` (notes only). Work is paused here at the owner's request.
+Last updated: 2026-12-24. Delivered as `Poe2Overlay-session-handoff.zip` (notes only). The owner ended the session here.
 
 ## Start here
 
-1. GitHub was at `0677e5f` when work paused. It lacks everything delivered since, in this order: `-stash-search`,
-   `-update-all`, `-tab-position`, `-totals-guild-scan`, `-guild-search` and this handoff. The owner applied and ran
-   them locally. Before changing code, check whether GitHub has been updated; if not, ask the owner to upload it or
-   send the changed files. Do not build on the old copy.
-2. Changed since `0677e5f`: `AGENTS.md`, `Poe2Overlay.slnx`, `README.md`, `docs/handoff.md`, `docs/later.md`,
-   `plugins/StashSearch/` (new), `plugins/StashProbe/` (removed), `scripts/update-all.ps1` (new),
-   `ServerDataReader.cs`, `MemoryReader.cs`, the Host's `Program.cs`, and the owner's stamped `config/offsets.json`
-   (`build-20261224-041714`; do not overwrite it with an older copy).
+1. **First task:** the unidentified unique drop test below.
+2. GitHub was at `da3d6bf`. It lacks `-scan-speed`, `-stash-labels`, `-unique-names` and these notes, in that order.
+   The owner ran the first two; `-unique-names` is not yet reported applied. Before changing code, check whether GitHub
+   has been updated; if not, ask the owner to upload it or send the changed files.
+3. The owner's `config/offsets.json` (`build-20261224-041714`) is newer than `da3d6bf`'s in `gameVersion` only.
+
+## First task: do unidentified uniques expose their art?
+
+Ask the owner to leave a dropped, unidentified unique on the ground (a cheap one is fine) and type `inspect worlditems`
+in the Host console, then send that item's line. The command already exists. The line should show `art=<file>.dds`.
+Compare the file name with `data/repoe/uniques.json` (from `-unique-names`; for example `Headhunter.dds`,
+`BirthrightBuckle.dds`, `Byrnabas.dds`), and have the owner identify the item to confirm the name. If it matches, the
+drop alert in `docs/later.md` is feasible. If there is no `art=` or it is the base item's art, look into why first.
+Also ask whether unique names now show in Stash search (never confirmed in game).
 
 ## Where things stand
 
@@ -21,16 +27,20 @@ Last updated: 2026-12-24. Delivered as `Poe2Overlay-handoff.zip` (notes only). W
   results say "Tab position N" (id - 164), confirmed after moving the tab. Tab folders are untested.
 - Guild stash: **Find guild stash tabs** works. It found 18 inventories outside the player's list; 301 items in 19 tabs
   were searched. `Straw Sandals unique` found one match (24x24, column 23, row 23) and `ruby` found 30, all in one
-  24x24. The owner did not say whether columns and rows match the game; ask.
-- That 24x24 is guild tab "4", 12th of 16 guild tabs (it holds the named uniques and jewels). Results call it "Found tab
-  17": the numbers are address order, not tab position, and may differ between scans.
-- 18 found is more than the 16 guild tabs, so some are not separate tabs (special tabs may use several inventories, or
-  there are old copies). Not yet known which.
-- Unique items match by base name only: Luminous Pace (Straw Sandals), Splinterheart (Recurve Bow), Calgyra's Arc
+  24x24. Columns and rows look accurate (owner).
+- Owner says the tab display shows the proper tab name, "4". Tab names are not read by the code; if it matters, ask for
+  the exact result line.
+- Guild tabs, sub-tabs and pages are each a separate inventory, loaded only when opened (owner test: Currency + Waystone
+  tier I page 1 gave 2; opening page 2 or tier II gave 3). After an area change a scan found 0 until they were opened
+  again. Waystone tab: tiers 1-16, 6 pages of 12x8 each. Fragment tab: Fragments, Tablets, Trials.
+- Found results are labelled by size, two most common item names and item count (memory order changed between scans:
+  "Found tab 17" later read 21). Seen working in game.
+- Unique names come from RenderItem art and `data/repoe/uniques.json`; not yet checked in game. A unique with no match
+  is logged with its art path (`[stashsearch] no unique name`). Test items: Luminous Pace (Straw Sandals), Splinterheart (Recurve Bow), Calgyra's Arc
   (Ornate Buckler), Wings of Caelyn (Rusted Greathelm), Lochtonial Caress (Tempered Mitts) are in tab "4".
 - Totals (**Show totals**): delivered, not yet confirmed against in-game stack counts.
-- Performance log of 2026-12-24 to 19:09: no slow plugin or core lines from searching. Each scan took about 30 seconds
-  and wrote hundreds of `memory: one read of 4194304 bytes` lines (about 33 ms each, on the scan's own thread).
+- Guild scan: about 30 s before, 7.4 to 9.5 s now. Stutter during a scan not reported either way.
+- `invscan` command removed.
 - Tab names are not read. The owner cannot rename tabs for now but can set affinities (Currency, Delirium, Essence,
   Fragment, Waystone, Breach, Unique, Flask, Gem, Augment, Expedition, Ritual, Abyss, Relics).
 - Threat warnings: own rules from RePoE mod ids; effect radius is not read. The log received covers only town.
@@ -40,13 +50,13 @@ Last updated: 2026-12-24. Delivered as `Poe2Overlay-handoff.zip` (notes only). W
 
 ## Next task
 
-Ask the owner what to do next. Open stash items, suggested order: confirm positions and totals; shorten the scan and
-keep its reads out of the performance log; name or group guild results better; remove `invscan`; unique item names;
-tab names; pricing.
+The drop test above, then ask the owner what to do next. New ideas from this session are in `docs/later.md`: drop
+alert, poe.ninja prices, Currency Exchange and shop tab access, moving inventory items to the stash. Still open for
+stash search: confirm unique names and totals in game.
 
 ## Earlier state still worth knowing
 
-- Latest `verify` baseline: 2026-12-23 19:58, 11 of 11 passed. Ask for the built copy's `docs/verify-history.txt`
+- Latest `verify` in the history file: 2026-12-24 17:31, 11 of 11 passed; owner reports later runs pass too. Ask for the built copy's `docs/verify-history.txt`
   before relying on it.
 - `data/stat_names.json` comes from GameHelper2's `GameStats.cs`; regenerate after a patch.
 - `docs/glory-notes.md` holds unverified Glory tracking notes (console command `glory`).

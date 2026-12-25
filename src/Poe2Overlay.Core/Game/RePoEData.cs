@@ -81,6 +81,16 @@ public static class RePoEData
     private static volatile IReadOnlyDictionary<string, RePoEStat> _stats =
         new Dictionary<string, RePoEStat>(StringComparer.OrdinalIgnoreCase);
 
+    private static volatile IReadOnlyDictionary<string, string> _uniqueNames =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The unique item drawn with this 2D art (a RenderItem resource path). Uniques that share art come back as
+    /// "A / B".
+    /// </summary>
+    public static bool TryGetUniqueName(string artPath, out string name) =>
+        _uniqueNames.TryGetValue(artPath.Replace('\\', '/'), out name!);
+
     public static IReadOnlyDictionary<string, RePoEWorldArea> WorldAreas => _worldAreas;
     public static IReadOnlyDictionary<string, RePoEBaseItem> BaseItems => _baseItems;
     public static IReadOnlyDictionary<string, RePoEBuff> Buffs => _buffs;
@@ -149,6 +159,40 @@ public static class RePoEData
 
         var statsPath = Path.Combine(repoeDirectory, "stats.json");
         if (File.Exists(statsPath)) LoadStats(statsPath, log);
+
+        var uniquesPath = Path.Combine(repoeDirectory, "uniques.json");
+        if (File.Exists(uniquesPath)) LoadUniques(uniquesPath, log);
+    }
+
+    private static void LoadUniques(string path, Action<string>? log)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return;
+
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                var el = prop.Value;
+                if (el.ValueKind != JsonValueKind.Object
+                    || !el.TryGetProperty("visual_identity", out var visual) || visual.ValueKind != JsonValueKind.Object)
+                    continue;
+                var art = GetString(visual, "dds_file");
+                var name = GetString(el, "name");
+                if (string.IsNullOrEmpty(art) || string.IsNullOrEmpty(name)) continue;
+
+                if (!dict.TryGetValue(art, out var known)) dict[art] = name;
+                else if (!known.Split(" / ").Contains(name)) dict[art] = $"{known} / {name}";
+            }
+
+            _uniqueNames = dict;
+            log?.Invoke($"[repoe] loaded {dict.Count} unique item names from {Path.GetFileName(path)}");
+        }
+        catch (Exception ex)
+        {
+            log?.Invoke($"[repoe] could not read {path}: {ex.Message}");
+        }
     }
 
     private static void LoadWorldAreas(string path, Action<string>? log)
