@@ -211,6 +211,8 @@ public sealed class PluginLoader
             batchAlc = alc;
         }
 
+        // A copy of one plugin's DLL in another plugin's folder must not load that plugin twice.
+        var scanned = new HashSet<Assembly>();
         foreach (var dll in dllFiles)
         {
             try
@@ -231,6 +233,7 @@ public sealed class PluginLoader
                     asm = Assembly.LoadFrom(dll);
                 }
 
+                if (!scanned.Add(asm)) continue;
                 foreach (var type in asm.GetTypes().Where(t => typeof(IPlugin).IsAssignableFrom(t) && !t.IsAbstract))
                     LoadPlugin(type, dll, context, nextPlugins);
             }

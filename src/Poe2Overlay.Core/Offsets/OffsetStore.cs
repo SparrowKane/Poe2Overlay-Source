@@ -88,7 +88,10 @@ public sealed class OffsetStore
         var sizeJson = $"\"0x{moduleSize:X}\"";
         text = ReplaceValue(text, "gameVersion", versionJson);
         text = ReplaceValue(text, "moduleSize", sizeJson);
-        File.WriteAllText(path, text);
+        // Written beside the file and swapped in, so an interrupted write cannot leave it cut short.
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, text);
+        File.Move(temp, path, overwrite: true);
     }
 
     private static string ReplaceValue(string text, string key, string valueJson)

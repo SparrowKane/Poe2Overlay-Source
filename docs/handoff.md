@@ -2,15 +2,26 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-25. Delivered as `Poe2Overlay-handoff3.zip` (notes only, after `Poe2Overlay-act1.zip`).
-The owner paused here.
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-handoff4.zip` (notes only, after `Poe2Overlay-review2.zip`, which includes `-act2`, `-prices`
+and `-review`).
 
 ## Start here
 
-**Check the files first.** The GitHub copy (commit 6241c0d) did not yet hold these deliveries: `-tracker`, `-questlist`,
-`-questroute`, `-obelisks`, `-obelisks2`, `-rooms`, `-act1` and this one. Signs they are present:
-`plugins/AreaMap/QuestRoute.cs` and `docs/quest-list.md` exist, `TerrainData.Rooms` is in
-`src/Poe2Overlay.Core/Game/Terrain.cs`, and `plugins/AreaMap/TrackerRecorder.cs` is gone. If not, ask for the local copy.
+**Check the files first.** GitHub commit bda21aa (the latest on 2026-12-25) held the deliveries before these, but none
+of the following. If they are not on GitHub or in the files given, ask for the local copy. `-act2` adds Act 2 rules and `Seal` in
+`plugins/AreaMap/QuestRoute.cs`, and GameHelper2Fork in the references in `AGENTS.md`. `-prices` adds `Discard` in
+`src/Poe2Overlay.Core/Pricing/PriceService.cs`, so one damaged price file no longer stops the others. `-review` adds `loaded` in `plugins/ItemOverlay/GroundDrops.cs`,
+a temporary file in `OffsetStore.Stamp` and `scanned` in `PluginLoader.cs`. `-review2` formats Entity Overlay labels
+only for those drawn and skips Threat Warnings log lines while the log is off.
+
+Code reviewed so far: `SettingsStore`, `PluginStorage`, `PluginLoader`, `PriceService`, `MemoryReader`, the Host's
+command and main loop code, Stash Search, Buff List, XP Bar, Minion Tracker, Entity Buff Log, Entity Overlay, Monster
+Overlay, Threat Warnings, Area Map (state handling, markers and path finder) and Item Overlay (ground drops and item
+panels). Not yet reviewed: the readers in `src/Poe2Overlay.Core` (`Game`, `Entities`, `Api`), the rest of `Memory`, and
+the compatibility layers.
+
+**For now (2026-12-25):** the owner cannot test in game. Choose work that needs no in-game testing or input, preferably
+nothing beyond building.
 
 **Owner's way of working now:** implement changes; leave tests that are not critical in `docs/later.md` for later.
 
@@ -23,7 +34,10 @@ The owner paused here.
 - Red Vale obelisks: confirmed (owner) once loaded, by their `RustObelisk` map icon. Before that the "Rust" rooms from
   `data/targets.json` are used.
 - Room names (`TerrainData.Rooms`, layout from POE2Radar): `verify` passes (owner); room places not yet checked in game.
-- Next, once Act 1 looks right: Act 2 (links, area names and objective rules in the same file).
+- Act 2 rules are delivered (owner asked to go ahead), wording from pathofexile2.th.gl, none yet confirmed in game.
+  Guesses to check: Rathbreaker at "Raiders' Cliffs", Azarian at "The Heart of Keth", The Dreadnought's Wake leading
+  on foot to Dreadnought. `data/targets.json` has `G2_12_1` and `G2_12_2` where the area table has `G2_12`.
+- Next: fix Acts 1 and 2 from the owner's reports, then Act 3.
 - Later: a fixed campaign route when the tracker cannot be read; quest flags, the preferred method.
 
 **Quest flags, where they stand** (return to this after the tracker routes):
@@ -104,7 +118,12 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 
 ## Next task
 
-1. Main quest route: fix Act 1 from the owner's reports, then Act 2 (see "Start here").
+While the owner cannot test in game: continue the code review with the readers in `src/Poe2Overlay.Core` (`Game`,
+then `Entities` and `Api`), then the rest of `Memory` and the compatibility layers.
+
+Once in-game testing is possible:
+
+1. Main quest route: fix Acts 1 and 2 from the owner's reports, then Act 3 (see "Start here").
 2. WhereAreYouGoing in Threat Warnings.
 
 Currency Exchange work is on hold until the owner can test it (2026-12-25); it is in `docs/later.md`.

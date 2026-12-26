@@ -155,7 +155,8 @@ public sealed class PriceService
         try { _state = _storage.ReadJson<State>(StateFile) ?? new State(); }
         catch { _state = new State(); }
         try { _leagues = ReadLeagues(); }
-        catch { /* downloaded again */ }
+        catch (Exception ex) when (IsUnreadable(ex)) { Discard("leagues.json", ex); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note($"could not read the league list: {ex.Message}"); }
         _ = Task.Run(Run);
     }
 
@@ -344,13 +345,25 @@ public sealed class PriceService
             if (File.Exists(path) && new FileInfo(path).Length > 1_000_000) File.Move(path, path + ".old", overwrite: true);
             _storage.AppendLine(LogFile, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}");
         }
-        catch (IOException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private void Save()
     {
         try { _storage.WriteJson(StateFile, _state); }
-        catch (IOException ex) { Note($"could not save state: {ex.Message}"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note($"could not save state: {ex.Message}"); }
+    }
+
+    // What reading a damaged or unexpectedly shaped file throws.
+    private static bool IsUnreadable(Exception ex) =>
+        ex is JsonException or InvalidOperationException or KeyNotFoundException or FormatException;
+
+    // A file that is kept would only be confirmed as unchanged (304), so it is deleted to be downloaded in full again.
+    private void Discard(string file, Exception reason)
+    {
+        Note($"discarded {file}: {reason.Message}");
+        try { _storage.Delete(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note($"could not delete {file}: {ex.Message}"); }
     }
 
     private static string FileFor(string league, string type) =>
@@ -374,47 +387,55 @@ public sealed class PriceService
 
         foreach (var type in Stackables.Concat(UniqueTypes))
         {
-            if (league.Length == 0 || _storage.ReadText(FileFor(league, type)) is not { } text) continue;
-            using var doc = JsonDocument.Parse(text);
-            var root = doc.RootElement;
-            if (!root.TryGetProperty("core", out var core) || !root.TryGetProperty("lines", out var lines)) continue;
-
-            // Each file quotes values in its own primary currency and gives the rates from it.
-            var primary = core.GetProperty("primary").GetString() ?? "";
-            var rates = core.GetProperty("rates");
-            double PerPrimary(string id) => id == primary ? 1 : rates.TryGetProperty(id, out var r) ? r.GetDouble() : 0;
-            var exalted = PerPrimary("exalted");
-            if (exalted <= 0) continue;
-            if (PerPrimary("chaos") > 0) chaos = exalted / PerPrimary("chaos");
-            if (PerPrimary("divine") > 0) divine = exalted / PerPrimary("divine");
-
-            var names = new Dictionary<string, string>();
-            if (root.TryGetProperty("items", out var listed))
-                foreach (var item in listed.EnumerateArray())
-                    names[item.GetProperty("id").ToString()] = item.GetProperty("name").GetString() ?? "";
-
-            foreach (var line in lines.EnumerateArray())
+            if (league.Length == 0) continue;
+            var file = FileFor(league, type);
+            // One bad file must not stop the other lists, or leave another league's prices in place.
+            try
             {
-                if (!line.TryGetProperty("primaryValue", out var value) || value.ValueKind != JsonValueKind.Number) continue;
-                var ex = value.GetDouble() * exalted;
+                if (_storage.ReadText(file) is not { } text) continue;
+                using var doc = JsonDocument.Parse(text);
+                var root = doc.RootElement;
+                if (!root.TryGetProperty("core", out var core) || !root.TryGetProperty("lines", out var lines)) continue;
 
-                if (line.TryGetProperty("baseType", out var baseType))
+                // Each file quotes values in its own primary currency and gives the rates from it.
+                var primary = core.GetProperty("primary").GetString() ?? "";
+                var rates = core.GetProperty("rates");
+                double PerPrimary(string id) => id == primary ? 1 : rates.TryGetProperty(id, out var r) ? r.GetDouble() : 0;
+                var exalted = PerPrimary("exalted");
+                if (exalted <= 0) continue;
+                if (PerPrimary("chaos") > 0) chaos = exalted / PerPrimary("chaos");
+                if (PerPrimary("divine") > 0) divine = exalted / PerPrimary("divine");
+
+                var names = new Dictionary<string, string>();
+                if (root.TryGetProperty("items", out var listed))
+                    foreach (var item in listed.EnumerateArray())
+                        names[item.GetProperty("id").ToString()] = item.GetProperty("name").GetString() ?? "";
+
+                foreach (var line in lines.EnumerateArray())
                 {
-                    if (line.TryGetProperty("corrupted", out var corrupted) && corrupted.ValueKind == JsonValueKind.True) continue;
-                    var key = PriceBook.UniqueKey(line.GetProperty("name").GetString() ?? "", baseType.GetString() ?? "");
-                    var count = line.TryGetProperty("listingCount", out var c) && c.TryGetInt32(out var n) ? n : 0;
-                    if (!uniques.TryGetValue(key, out var known) || count > known.Listed)
+                    if (!line.TryGetProperty("primaryValue", out var value) || value.ValueKind != JsonValueKind.Number) continue;
+                    var ex = value.GetDouble() * exalted;
+
+                    if (line.TryGetProperty("baseType", out var baseType))
                     {
-                        uniques[key] = (ex, count);
-                        changes[key] = Change(line, "sparkLine");
+                        if (line.TryGetProperty("corrupted", out var corrupted) && corrupted.ValueKind == JsonValueKind.True) continue;
+                        var key = PriceBook.UniqueKey(line.GetProperty("name").GetString() ?? "", baseType.GetString() ?? "");
+                        var count = line.TryGetProperty("listingCount", out var c) && c.TryGetInt32(out var n) ? n : 0;
+                        if (!uniques.TryGetValue(key, out var known) || count > known.Listed)
+                        {
+                            uniques[key] = (ex, count);
+                            changes[key] = Change(line, "sparkLine");
+                        }
+                    }
+                    else if (names.TryGetValue(line.GetProperty("id").ToString(), out var name) && name.Length > 0)
+                    {
+                        items[name] = ex;
+                        changes[name] = Change(line, "sparkline");
                     }
                 }
-                else if (names.TryGetValue(line.GetProperty("id").ToString(), out var name) && name.Length > 0)
-                {
-                    items[name] = ex;
-                    changes[name] = Change(line, "sparkline");
-                }
             }
+            catch (Exception ex) when (IsUnreadable(ex)) { Discard(file, ex); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note($"could not read {file}: {ex.Message}"); }
         }
 
         // The reference currencies themselves may have no line of their own.

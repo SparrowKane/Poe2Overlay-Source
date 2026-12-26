@@ -73,7 +73,9 @@ public sealed partial class ItemOverlayPlugin
         var prices = _book;
         var minimum = prices.TryParse(Ground.MinimumValue.Value, out var parsed) ? parsed : (double?)null;
 
-        foreach (var entity in _worldItems.Keys)
+        var drops = _worldItems.Keys;
+        var loaded = drops.Select(e => e.Id).ToHashSet();
+        foreach (var entity in drops)
         {
             if (!entity.IsValid) continue;
             var dist = entity.DistanceTo(player);
@@ -125,7 +127,7 @@ public sealed partial class ItemOverlayPlugin
                 seen.Add(entity.Id);
                 var replaced = _remembered
                     .Where(m => m.Key != entity.Id && m.Value.Facts == facts
-                        && !_worldItems.Keys.Any(e => e.Id == m.Key)
+                        && !loaded.Contains(m.Key)
                         && Flat(m.Value.Label.WorldPos, pos) < SameDropDistance)
                     .Select(m => m.Key).ToList();
                 foreach (var id in replaced)

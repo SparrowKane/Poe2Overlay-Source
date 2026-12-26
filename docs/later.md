@@ -72,6 +72,15 @@ Come back to these when no changes or recommended work are pending (see `AGENTS.
   have not loaded yet.
 - Area Map, **Main Quest Route**: the orange line leads the right way for each Act 1 main quest and objective; send the
   objective wording and `data/AreaMap.log` where it is missing or wrong.
+- Area Map, **Main Quest Route** in Act 2: the line leads the right way, above all to Rathbreaker, Azarian, the
+  Ancient Seals, Zalmarath and Rudja, and from The Dreadnought's Wake; send the objective wording and
+  `data/AreaMap.log` where it is missing or wrong.
+- Area Map, **Main Quest Route**: with several main quests showing, the line finishes what is in the current area
+  first; Desert Map objectives lead back to the Caravan; in Valley of the Titans it moves on from each Ancient Seal
+  walked up to, and the seals are still right after they are activated.
+- Item Overlay ground drops: a remembered watched item still shows once, not twice, when you go away and come back.
+- Entity Overlay: labels and ids still show on the closest entities.
+- Item Overlay prices: values still show for each league chosen, and `poeninja.log` has no `discarded` lines.
 - Area Map: route lines differ clearly from the wall colour; rewards stay labelled after a place has been on screen.
 - Settings window: labels are in title case, hand-drawn buttons included.
 - Item Overlay: no price boxes in the quad tab; **Price Boxes in Quad Tabs** turns them on. Normal and special stash

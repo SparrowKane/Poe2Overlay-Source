@@ -65,7 +65,7 @@ spirits are recorded in
 default. It replaces Map Overlay: on its first run it takes over that plugin's wall colour, thickness and alignment
 where its own are still at their defaults, or all of its settings if only Map Overlay was drawing walls.
 
-Route lines never use a colour close to the wall colour, and an orange line (**Main Quest Route**, Act 1 only so far) leads towards the main quest shown in the tracker. A
+Route lines never use a colour close to the wall colour, and an orange line (**Main Quest Route**, Acts 1 and 2 so far) leads towards the main quest shown in the tracker. A
 place's reward, where `data/targets.json` gives one, stays labelled after the place has been seen. **Record Quest Data**
 (temporary) saves server data to `data/quest-dumps`, to find where quest progress is kept.
 
@@ -304,6 +304,9 @@ Values are written as `ex`, `c` or `d`. Green, pink and orange on purple mark va
 and colours are under **Price Boxes and Value Colours**. Priced: currency and other stackables (the whole stack), uniques,
 uncut gems and Lineage gems. Rare and magic items have no price. An unidentified unique's value is an estimate by name
 and base type, since its rolls are unknown.
+
+A saved price list that cannot be read is deleted, logged in `poeninja.log` and downloaded again when next due; the
+other lists are still used.
 
 Prices are downloaded one list at a time, at most 40 requests an hour, so changing **League** several times in an hour
 can leave some lists waiting. The price status on the Settings and Item Overlay pages says how many have arrived. An item

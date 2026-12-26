@@ -41,7 +41,7 @@ public sealed class AreaMapSettings : ISettings
     [Section("Routes")] public ToggleNode PathsToPlaces { get; set; } = new(true);
     [Menu("Named place", "Which of this area's places to route to")]
     [Section("Routes")] public ListNode PlaceToFollow { get; set; } = new(AreaMapPlugin.AllPlaces);
-    [Menu("Main quest route", "An orange line towards the main quest shown in the tracker. Act 1 only so far")]
+    [Menu("Main quest route", "An orange line towards the main quest shown in the tracker. Acts 1 and 2 so far")]
     [Section("Routes")] public ToggleNode MainQuestRoute { get; set; } = new(true);
     [Menu("Also draw paths in the world")]
     [Section("Routes")] public ToggleNode PathsInWorld { get; set; } = new(false);
@@ -323,6 +323,7 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         _spirits.Clear();
         _obelisks.Clear();
         _emptyRooms.Clear();
+        _visitedSeals.Clear();
         _expeditionLogged.Clear();
         _routes = null;
         _pathTerrain = null;

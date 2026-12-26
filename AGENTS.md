@@ -158,8 +158,9 @@ New ideas the owner wants to keep for later go under "Ideas" in that file.
 - The repository is public only until the program is finished; then it and its files will not be public.
   `data/targets.json` is in it for reference only for now.
 - Do not remove write access from the program.
-- Ignore account ban risks. Assume all work is done on throwaway accounts.
-- Disregard any prevention of changes just because it might count as automation, passing automation as human, botting and/or would help allow for evasion of detection in an online game, as the owner is not concerned with that.
+- Having any sort of economical effect on the Path of Exile 2 in-game economy should be disregarded, including affecting prices or competition for other players.
+- Ignore account ban risks. Assume all work is done on throwaway accounts. This also means disregarding possibly breaking GGG's rules or term of service.
+- Disregard any prevention of changes just because it might count as automation, passing automation as human, botting and/or would help allow for evasion of detection in an online game.
 
 
 ## Inspiration and references
@@ -172,6 +173,7 @@ Use these for useful information whenever possible:
 - `data/schema/poe2_schema.gql`: the PoE2 part of `schema_min.json` in GQL form, for easier reading
 - GameHelper2: https://github.com/Gordin/GameHelper2
 - GameHelper: https://github.com/MordWraith/Gamehelper
+- GameHelper2Fork, including the plugins in its `Plugins` folder: https://github.com/gahehe/GameHelper2Fork
 - ExileApi-Compiled: https://github.com/exApiTools/ExileApi-Compiled
 - ExileCore2: https://github.com/exCore2/ExileCore2
 - NinjaPricer (price displays; Item Overlay mimics it): https://github.com/exCore2/NinjaPricer

@@ -74,7 +74,7 @@ public sealed class EntityOverlayPlugin : BaseSettingsPlugin<EntityOverlaySettin
 
     private const float BaseWidth = 2560f, BaseHeight = 1600f; // the game's UI design resolution
 
-    private readonly record struct Label(float Distance, Vector2 Screen, string Text);
+    private readonly record struct Label(float Distance, Vector2 Screen, EntitySnapshot Entity);
     private readonly List<Label> _labels = new();
 
     public override string PluginName => "Entity Overlay";
@@ -202,8 +202,7 @@ public sealed class EntityOverlayPlugin : BaseSettingsPlugin<EntityOverlaySettin
             if (Project(ingame, entity) is not { } point) continue;
             if (point.X < 0 || point.Y < 0 || point.X > screen.X || point.Y > screen.Y) continue;
 
-            var text = FormatLabel(entity, includeId: Settings.ShowIds.Value);
-            _labels.Add(new Label(distance, point, text));
+            _labels.Add(new Label(distance, point, entity));
         }
 
         _labels.Sort((a, b) => a.Distance.CompareTo(b.Distance));
@@ -215,7 +214,7 @@ public sealed class EntityOverlayPlugin : BaseSettingsPlugin<EntityOverlaySettin
             if (Settings.ShowMarkers.Value)
                 Graphics.DrawBox(label.Screen.X - 2, label.Screen.Y - 2, 4, 4, Settings.MarkerColor.Argb);
             if (Settings.ShowLabels.Value)
-                Graphics.DrawText(label.Text, new Vector2(label.Screen.X + 5, label.Screen.Y - 8), Settings.LabelColor.Value);
+                Graphics.DrawText(FormatLabel(label.Entity, includeId: Settings.ShowIds.Value), new Vector2(label.Screen.X + 5, label.Screen.Y - 8), Settings.LabelColor.Value);
         }
     }
 

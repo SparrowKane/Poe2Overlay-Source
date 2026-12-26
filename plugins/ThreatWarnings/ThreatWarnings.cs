@@ -103,7 +103,7 @@ public sealed class ThreatWarningsPlugin : BaseSettingsPlugin<ThreatWarningsSett
             var hazardPath = entity.Path.StartsWith("Metadata/Monsters/", StringComparison.Ordinal) ||
                              entity.Path.Contains("MonsterMods", StringComparison.Ordinal) ||
                              entity.Path.Contains("OnDeath", StringComparison.Ordinal);
-            if (!monster) Record($"object\t{entity.Path}");
+            if (!monster && Settings.Log.Value) Record($"object\t{entity.Path}"); // checked here: the line is built every scan
             if (hazardPath && Classify(entity.Path) is { } hazard)
             {
                 Record($"hazard\t{entity.Path}");
