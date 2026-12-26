@@ -65,7 +65,11 @@ spirits are recorded in
 default. It replaces Map Overlay: on its first run it takes over that plugin's wall colour, thickness and alignment
 where its own are still at their defaults, or all of its settings if only Map Overlay was drawing walls.
 
-In an expedition, Area Map marks buried markers, relics (with their modifiers), the detonator and placed explosives, on
+Route lines never use a colour close to the wall colour, and orange is kept for a main quest route (not drawn yet). A
+place's reward, where `data/targets.json` gives one, stays labelled after the place has been seen. **Record Quest Data**
+(temporary) saves server data to `data/quest-dumps`, to find where quest progress is kept.
+
+In an expedition, Area Map marks buried markers, relics (with their modifiers, `+` for an upside and `-` for a downside), the detonator and placed explosives, on
 the large map and optionally on the ground nearby (**Expedition** settings). It does not yet tell what a marker holds.
 
 Area Map also draws walkable routes on the large map: "Lines to zone transitions" (exits found so far, or named in
@@ -197,7 +201,9 @@ Set the keys to match the game (default 1 and 2). It needs the Input Limiter plu
 `plugins/ThreatWarnings` circles and labels nearby enemy monsters with dangerous modifiers (on death, volatiles,
 beacons, storms and the like) and hazard objects, and keeps a warning for 4 seconds where a monster with a death effect
 died. Circle size is a setting, not the effect's real size. It only reads and draws. A temporary diagnostic log,
-`data/ThreatWarnings.log`, lists effect objects and rare monster modifiers. Own rules; ideas from ThreatSense.
+`data/ThreatWarnings.log`, lists effect objects and rare monster modifiers. **Record Movement Data** (temporary) writes
+raw movement data for you and the three nearest monsters to `data/Movement.log` for 15 seconds, so that monster
+destinations can be located. Own rules; ideas from ThreatSense.
 
 ## Input Limiter
 

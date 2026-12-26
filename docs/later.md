@@ -39,14 +39,17 @@ ExileCore2 and GameHelper2 (links in `AGENTS.md`).
 
 No input needed:
 
+- Main quest route: find the quest flags (the preferred method) once the quest tracker fallback is in. See
+  `docs/handoff.md`.
 - Atlas overlay: first version names and highlights maps. Still wanted from GameHelper2's Atlas2 and ExileCore2's
   ExileMaps: hiding completed maps, map content and routes (needs the node state from `atlas-nodes.txt`).
 - ExpeditionIcons (exCore2): first version is in Area Map. Still wanted: what each marker holds, relic ratings, and
-  the explosion radius and placement help.
-  Ask the owner for a copy of its source if it still cannot be opened.
+  the explosion radius and placement help. Its source opens (`ExpeditionIcons.cs`, `Icons.cs`): a marker's contents come
+  from its `Animated` base entity and minimap icon name.
 - WhereAreYouGoing (where monsters aim and walk): preferably part of Threat Warnings. First check that monster
   destinations can be read.
-- Currency Exchange prices in Item Overlay, with GameHelper2's LootValue as a reference.
+- On hold (owner cannot test, 2026-12-25): Currency Exchange prices in Item Overlay, with GameHelper2's LootValue as a
+  reference. A `window-items.txt` recorded with the exchange open would help.
 - HealthBars: first version is in Monster Overlay (text icons). Compare with WhatsAHealthBar
   (https://github.com/ParogDev/WhatsAHealthBar) for anything still wanted.
 
@@ -64,6 +67,7 @@ Send input, so the input sender and Input Limiter come first (see Ground rules i
 
 Come back to these when no changes or recommended work are pending (see `AGENTS.md`).
 
+- Area Map: route lines differ clearly from the wall colour; rewards stay labelled after a place has been on screen.
 - Settings window: labels are in title case, hand-drawn buttons included.
 - Item Overlay: no price boxes in the quad tab; **Price Boxes in Quad Tabs** turns them on. Normal and special stash
   tabs still show them.
@@ -71,8 +75,8 @@ Come back to these when no changes or recommended work are pending (see `AGENTS.
 - Item Overlay: no `rolls of` lines in the console.
 - (Owner cannot test the Atlas at present.) Atlas Overlay: names sit on the right nodes and follow when dragging and zooming. Press **Record Atlas Nodes** and
   send `atlas-nodes.txt`, noting a few maps that are completed, open and locked.
-- (Owner cannot test expeditions at present.) Area Map, expedition: markers, relics and the detonator appear in the right places; send `data/AreaMap.log` after
-  an encounter.
+- (Owner cannot test expeditions at present.) Area Map, expedition: markers, relics and the detonator appear in the right places; relic modifiers show
+  `+` or `-` correctly; send `data/AreaMap.log` after an encounter.
 - (Owner will do this later.) Monster Overlay: ignite, chill, freeze, shock, poison, bleed, exposure, armour break and curses show the right icon.
   For a missing one, send `data/EntityBuffs.txt` taken while a monster has the effect.
 

@@ -2,13 +2,47 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-25. Delivered as `Poe2Overlay-handoff.zip` (notes only, after `Poe2Overlay-expedition.zip`).
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-handoff2.zip` (notes only, after `Poe2Overlay-quest2.zip`).
+The owner paused here.
 
 ## Start here
 
-**Ask the owner for a copy of the ExpeditionIcons source** (https://github.com/exCore2/ExpeditionIcons) if its source
-files still cannot be opened. It was not read for the first version in Area Map: the fetch was rate limited, so the
-metadata paths in `plugins/AreaMap/Expedition.cs` are from memory and unverified.
+**Check the files first.** On 2026-12-25 the GitHub copy (commit 9dd3485) did not yet hold the changes from
+`Poe2Overlay-movement.zip`, `-quest.zip` and `-quest2.zip`. Ask the owner to upload the local copy, or send those files.
+
+**Main quest route** (owner): an orange line to the zone the current main quest needs. Quest flags are the preferred
+method; the quest tracker and a fixed campaign route are fallbacks. Flags are not found yet, so the next step is the
+fallback (suggested to the owner, who asked for it in these notes):
+
+1. Check that the quest tracker's quest name and objective can be read from the game window. Not checked yet. A
+   temporary recorder of the tracker's text is the likely first step; `UiElementReader` is the place to start.
+2. Turn quest, objective and current area into the next exit, matched to the names in `data/targets.json`. Build the
+   lookup act by act and check it against a guide.
+3. Fixed campaign route when the tracker cannot be read, and towards the next quest when there is no main quest.
+4. Orange is already kept free for this line. Draw none where the exit is unknown; if the goal is several zones away,
+   point to the next exit. Side quests may get their own colour later.
+
+**Quest flags, where they stand** (return to this after the fallback):
+
+- Act 1 main quest "Treacherous Ground" was recorded before and after the Devourer kill, then around handing it in to
+  Renly. No capture yet shows where the player's progress is kept, and more captures of the same kind are unlikely to
+  settle it.
+- The second recorder reaches names. `server+0x1AD8 -> +0xD0 -> +0xC0` is a list of 134 Act 1 flags (24 bytes each), a
+  catalogue only: it did not change and includes bosses not yet killed. `Data/Balance/QuestFlags.dat` is at
+  `server+0x2348 -> +0x1110 -> +0x8`. The third pointer of each list entry was not followed and may be worth a look.
+- First round: `PlayerServerData+0xC0` grew from 134 to 142 pointers and `+0x84D0` went 0 to 402; meaning unknown.
+- Lead: Sikaka/POE2Radar `src/POE2Radar.Research/Program.cs` saw quest-like changes in ServerData at 0x3400-0x3B48.
+- Once found, quest steps still need linking to zones (`QuestStates` and `MapPins` in the schema).
+- `data/quest-dumps` holds account names, the owner's and other players'. It is in `.gitignore`; never ask for it to be
+  uploaded. **Record Quest Data** (`plugins/AreaMap/QuestRecorder.cs`) stays until the flags work is finished.
+
+Also delivered, untested: route colours avoid the wall colour, rewards stay labelled, four more bosses show passive
+points (from web guides), and relic labels show upside or downside (paths match ExpeditionIcons commit c618b3d).
+
+**WhereAreYouGoing** (after the quest route): `data/Movement.log` was received (owner moves by mouse) and is not yet
+analysed. Find the destination offset in the `Pathfinding` component (ExileCore2 names `WantMoveToPosition` and
+`DestinationNodes`; its offsets are not readable), draw it in Threat Warnings, then remove **Record Movement Data**. Ask
+for the log again if it is not in the files.
 
 1. Latest code delivery: expedition objects in Area Map and **Show Friendly Names** in Monster Overlay. Expeditions
    cannot be checked at present (owner).
@@ -66,11 +100,10 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 
 ## Next task
 
-Owner chose (2026-12-25): Atlas overlay, ExpeditionIcons, WhereAreYouGoing, Currency Exchange prices and health bars
-with status icons. Health bars and first Atlas and expedition versions are in. Remaining, in this order:
+1. Main quest route, starting with the quest tracker fallback (see "Start here").
+2. WhereAreYouGoing in Threat Warnings.
 
-1. WhereAreYouGoing, preferably in Threat Warnings. First check that monster destinations can be read.
-2. Currency Exchange prices in Item Overlay. A `window-items.txt` recorded with the exchange open would help.
+Currency Exchange work is on hold until the owner can test it (2026-12-25); it is in `docs/later.md`.
 
 ## Earlier state still worth knowing
 

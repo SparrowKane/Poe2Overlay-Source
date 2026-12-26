@@ -44,11 +44,14 @@ public sealed partial class AreaMapPlugin
         };
     }
 
-    // "ExpeditionRelicModifierPackSize1" -> "Pack Size"
+    // "ExpeditionRelicUpsidePackSize1" -> "+ Pack Size", "ExpeditionRelicDownsideFirePenetration" -> "- Fire Penetration"
     private static string ModText(string id)
     {
-        var text = id.Replace("ExpeditionRelicModifier", "").Replace("Expedition", "").TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_');
-        return WordStart.Replace(text, " ").Replace('_', ' ').Trim();
+        var sign = id.Contains("ExpeditionRelicUpside", StringComparison.Ordinal) ? "+ "
+            : id.Contains("ExpeditionRelicDownside", StringComparison.Ordinal) ? "- " : "";
+        var text = id.Replace("ExpeditionRelicUpside", "").Replace("ExpeditionRelicDownside", "").Replace("Expedition", "")
+            .TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_');
+        return sign + WordStart.Replace(text, " ").Replace('_', ' ').Trim();
     }
 
     private static readonly Regex WordStart = new("(?<=[a-z])(?=[A-Z])");

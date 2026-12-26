@@ -45,6 +45,8 @@ public sealed class AreaMapSettings : ISettings
     [Section("Routes")] public ToggleNode PathsInWorld { get; set; } = new(false);
     [Menu("Diagnostic log", "Record icon changes, transition destinations and spirits in data/AreaMap.log")]
     [Section("Diagnostics")] public ToggleNode LogIconChanges { get; set; } = new(true);
+    [Menu("Record quest data", "Saves quest-related game memory to data/quest-dumps, to find where progress is kept")]
+    [Section("Diagnostics")] public ButtonNode RecordQuestData { get; set; } = new();
     [Menu("Scale", "Fine-tune if the walls are slightly too big or small")]
     [Section("Walls and Alignment")] public RangeNode<float> Scale { get; set; } = new(1f, 0.8f, 1.2f);
     [Menu("Offset X")] [Section("Walls and Alignment")] public RangeNode<float> OffsetX { get; set; } = new(0, -100, 100);
@@ -112,8 +114,9 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
     private static readonly Color[] RouteColors =
     {
         Color.FromArgb(90, 255, 140), Color.FromArgb(255, 90, 90), Color.FromArgb(80, 160, 255), Color.FromArgb(255, 225, 60),
-        Color.FromArgb(235, 100, 255), Color.FromArgb(60, 235, 235), Color.FromArgb(255, 150, 40), Color.FromArgb(255, 150, 200),
+        Color.FromArgb(235, 100, 255), Color.FromArgb(60, 235, 235), Color.FromArgb(255, 150, 200),
     };
+    // Orange is kept for the main quest route, so no other route uses it.
     // Where each route colour was first given out, so a destination keeps its colour until the area changes.
     private readonly List<Vector2> _coloured = new();
     private readonly object _colourLock = new();
@@ -124,8 +127,23 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         {
             var index = _coloured.FindIndex(g => Vector2.Distance(g, goal) < 50);
             if (index < 0) { index = _coloured.Count; _coloured.Add(goal); }
-            return RouteColors[index % RouteColors.Length];
+            // Never the walls' colour, so that routes stand out from them.
+            var wall = Settings.WallColor.Value;
+            var usable = RouteColors.Where(c => !LooksAlike(c, wall)).ToArray();
+            if (usable.Length == 0) usable = RouteColors;
+            return usable[index % usable.Length];
         }
+    }
+
+    private static bool LooksAlike(Color a, Color b)
+    {
+        if (a.GetSaturation() > 0.3f && b.GetSaturation() > 0.3f)
+        {
+            var hue = Math.Abs(a.GetHue() - b.GetHue());
+            return Math.Min(hue, 360 - hue) < 35;
+        }
+        int red = a.R - b.R, green = a.G - b.G, blue = a.B - b.B;
+        return red * red + green * green + blue * blue < 100 * 100;
     }
     private readonly PathFinder _finder = new(); // its buffers serve one search at a time
     private Task<Routes>? _pathing;              // never dropped while running, because of those buffers
@@ -300,7 +318,12 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         _nextScan = 0;
     }
 
-    public override void OnClose() => _writes.Wait(2000);
+    public override void OnClose()
+    {
+        Settings.RecordQuestData.OnPressed -= RequestQuestRecord;
+        _writes.Wait(2000);
+        _questCapture?.Wait(5000);
+    }
 
     // One line each time something about an entity changes, to find out how the game marks things as completed.
     private void LogState(Entity entity, string icon)
@@ -332,6 +355,7 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         UpdateTargets();
         UpdateMarkers();
         UpdatePaths();
+        RecordQuests();
     }
 
     private void UpdateMarkers()
@@ -425,10 +449,15 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         for (var i = 0; i < markers.Count; i++)
         {
             var m = markers[i];
-            if (m.Sort is Sort.Exit or Sort.Target && Seen(m.Grid, m.Height, me)) markers[i] = m with { Label = "" };
+            // The game shows the name once a place is on screen, but not what it rewards, so that part stays.
+            if (m.Sort is Sort.Exit or Sort.Target && Seen(m.Grid, m.Height, me))
+                markers[i] = m with { Label = Reward.Match(m.Label).Value };
         }
         _markers = markers.ToArray();
     }
+
+    // A bracketed part with an amount in it, e.g. "(+2 Passive Skill Points)".
+    private static readonly Regex Reward = new(@"\((?=[^)]*(\+\d|\d%))[^)]*\)");
 
     private string? TargetNear(Vector2 grid) =>
         _targets.Where(t => Vector2.Distance(t.Grid, grid) < 50).Select(t => t.Name).FirstOrDefault();
@@ -544,6 +573,9 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         var ui = GameController.IngameState;
         if (ui is null || GameController.Player is not { Pos: { } pos } player ||
             ui.IsOpen(UiNames.WorldMap) || ui.IsOpen(UiNames.WorldTravelMap) || ui.IsOpen(UiNames.PassiveTree) || ui.IsOpen(UiNames.AtlasSkills)) return;
+
+        if (Environment.TickCount64 < _recordStatusUntil)
+            Graphics.DrawText(_recordStatus, new Vector2(GameController.ScreenSize.X * 0.45f, GameController.ScreenSize.Y * 0.18f), Color.White);
 
         var me = TerrainData.ToGrid(pos);
         DrawWorldRoutes(me);

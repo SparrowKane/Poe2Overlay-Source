@@ -1478,7 +1478,7 @@
     {
       "Name": "Metadata/Terrain/Islands/Tiles/CoralDungeon/Thickwall/CoralSinkhole/Arena/YamaArena_01.tdt",
       "ExpectedCount": 1,
-      "DisplayName": "Boss - Yama"
+      "DisplayName": "Boss - Yama (+2 Passive Skill Points)"
     }
   ],
   "G4_7": [
@@ -1689,7 +1689,7 @@
         "*/Unique/boss_2*"
       ],
       "ExpectedCount": 1,
-      "DisplayName": "Boss - Armando, the Showman"
+      "DisplayName": "Boss - Armando, the Showman (+2 Passive Skill Points)"
     },
     {
       "Name": "*",
@@ -1750,7 +1750,7 @@
         "*/Unique/arena_gamescom*"
       ],
       "ExpectedCount": 1,
-      "DisplayName": "Boss - Thrax, Cyclops of Trarthus"
+      "DisplayName": "Boss - Thrax, Cyclops of Trarthus (+2 Passive Skill Points)"
     }
   ],
   "G5_7": [
@@ -2096,7 +2096,7 @@
         "*/Unique/temple_arena*"
       ],
       "ExpectedCount": 1,
-      "DisplayName": "Boss - Oriana, the Fractured"
+      "DisplayName": "Boss - Oriana, the Fractured (+2 Passive Skill Points)"
     }
   ],
   "G6_6_1": [
