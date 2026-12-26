@@ -39,13 +39,16 @@ ExileCore2 and GameHelper2 (links in `AGENTS.md`).
 
 No input needed:
 
-- Atlas overlay: GameHelper2's Atlas2 and ExileCore2's ExileMaps. Some Atlas node offsets are already here.
-- ExpeditionIcons (exCore2): preferably part of Area Map.
+- Atlas overlay: first version names and highlights maps. Still wanted from GameHelper2's Atlas2 and ExileCore2's
+  ExileMaps: hiding completed maps, map content and routes (needs the node state from `atlas-nodes.txt`).
+- ExpeditionIcons (exCore2): first version is in Area Map. Still wanted: what each marker holds, relic ratings, and
+  the explosion radius and placement help.
+  Ask the owner for a copy of its source if it still cannot be opened.
 - WhereAreYouGoing (where monsters aim and walk): preferably part of Threat Warnings. First check that monster
   destinations can be read.
 - Currency Exchange prices in Item Overlay, with GameHelper2's LootValue as a reference.
-- HealthBars as part of Monster Overlay, with status icons (ailments, curses, exposure, armour break, buffs) like
-  WhatsAHealthBar (https://github.com/ParogDev/WhatsAHealthBar).
+- HealthBars: first version is in Monster Overlay (text icons). Compare with WhatsAHealthBar
+  (https://github.com/ParogDev/WhatsAHealthBar) for anything still wanted.
 
 Send input, so the input sender and Input Limiter come first (see Ground rules in `AGENTS.md`):
 
@@ -66,8 +69,12 @@ Come back to these when no changes or recommended work are pending (see `AGENTS.
   tabs still show them.
 - Item Overlay star (**Test Star on Uniques**): bottom right of the item, not overlapped by the price box.
 - Item Overlay: no `rolls of` lines in the console.
-- Input Limiter **Test Mouse Movement**: the pointer visits four places smoothly, stops when you move the mouse, and
-  lands where expected (also with display scaling or a windowed game).
+- (Owner cannot test the Atlas at present.) Atlas Overlay: names sit on the right nodes and follow when dragging and zooming. Press **Record Atlas Nodes** and
+  send `atlas-nodes.txt`, noting a few maps that are completed, open and locked.
+- (Owner cannot test expeditions at present.) Area Map, expedition: markers, relics and the detonator appear in the right places; send `data/AreaMap.log` after
+  an encounter.
+- (Owner will do this later.) Monster Overlay: ignite, chill, freeze, shock, poison, bleed, exposure, armour break and curses show the right icon.
+  For a missing one, send `data/EntityBuffs.txt` taken while a monster has the effect.
 
 ## Ideas
 

@@ -2,14 +2,20 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-25. Delivered as `Poe2Overlay-test-fix.zip` (build error in the tests fixed, after `Poe2Overlay-mouse.zip`).
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-handoff.zip` (notes only, after `Poe2Overlay-expedition.zip`).
 
 ## Start here
 
-1. Latest delivery: mouse movement in the shared sender (`InputControl.Mouse.cs`, `MousePath.cs`) with a test
-   button in Input Limiter. No plugin uses it yet.
-   Delivery before (checks are in `docs/later.md`): title case for setting labels, no console lines for perfect rolls,
-   no price boxes in quad tabs (new toggle), star always bottom right with the price box making room.
+**Ask the owner for a copy of the ExpeditionIcons source** (https://github.com/exCore2/ExpeditionIcons) if its source
+files still cannot be opened. It was not read for the first version in Area Map: the fetch was rate limited, so the
+metadata paths in `plugins/AreaMap/Expedition.cs` are from memory and unverified.
+
+1. Latest code delivery: expedition objects in Area Map and **Show Friendly Names** in Monster Overlay. Expeditions
+   cannot be checked at present (owner).
+   Confirmed (owner, 2026-12-25): friendly names toggle, scrolling price labels (guild Gem tab), hostile bar colours,
+   mouse movement test and test warning display. Atlas Overlay cannot be tested yet.
+   Earlier delivery (checks are in `docs/later.md`): title case for setting labels, no console lines for perfect rolls,
+   no price boxes in quad tabs, star always bottom right with the price box making room.
    Confirmed (owner, 2026-12-25): guild totals, prices on items in a player trade, ground drop labels, map walls.
 2. Confirmed (owner), Item Overlay: old settings imported, settings survive restarts, league choice changes prices, hover
    popup, hide boxes while hovering, equipped boxes, equipped star toggle, ground labels. Old Drop alert and Perfect rolls
@@ -60,8 +66,11 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 
 ## Next task
 
-Not chosen yet. Owner: implement changes first; in-game checks wait in `docs/later.md` unless critical. `docs/later.md`
-lists what is left from NinjaPricer.
+Owner chose (2026-12-25): Atlas overlay, ExpeditionIcons, WhereAreYouGoing, Currency Exchange prices and health bars
+with status icons. Health bars and first Atlas and expedition versions are in. Remaining, in this order:
+
+1. WhereAreYouGoing, preferably in Threat Warnings. First check that monster destinations can be read.
+2. Currency Exchange prices in Item Overlay. A `window-items.txt` recorded with the exchange open would help.
 
 ## Earlier state still worth knowing
 

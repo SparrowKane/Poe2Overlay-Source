@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/plugins/">
     <Project Path="plugins/AreaMap/AreaMap.csproj" />
+    <Project Path="plugins/AtlasOverlay/AtlasOverlay.csproj" />
     <Project Path="plugins/AutoFlask/AutoFlask.csproj" />
     <Project Path="plugins/StashSearch/StashSearch.csproj" />
     <Project Path="plugins/ThreatWarnings/ThreatWarnings.csproj" />

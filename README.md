@@ -65,6 +65,9 @@ spirits are recorded in
 default. It replaces Map Overlay: on its first run it takes over that plugin's wall colour, thickness and alignment
 where its own are still at their defaults, or all of its settings if only Map Overlay was drawing walls.
 
+In an expedition, Area Map marks buried markers, relics (with their modifiers), the detonator and placed explosives, on
+the large map and optionally on the ground nearby (**Expedition** settings). It does not yet tell what a marker holds.
+
 Area Map also draws walkable routes on the large map: "Lines to zone transitions" (exits found so far, or named in
 `data/targets.json`) and "Paths to named places", where "Named place" picks one or all. "Also draw paths in the world"
 shows the nearby part on the ground. Each destination has its own line colour, also used for its marker and label. Routes are recalculated as you move; an unreachable place gets no line.
@@ -72,8 +75,19 @@ shows the nearby part on the ground. Each destination has its own line colour, a
 To add a component: write `public sealed class Foo : EntityComponent` in `Entities/Components.cs`. `plugins/MonsterOverlay` is the example.
 
 `Entity.IsKnownFriendly` marks entities on the `KnownFriendlies` list (`Entities/KnownFriendlies.cs`), currently the
-Ravenous Swarm. They stay in the entity list, but Monster Overlay (bars, names, counts, alerts) leaves
-them out.
+Ravenous Swarm and the Skeleton Warrior and Skeleton Archer summons. They stay in the entity list. Monster Overlay
+leaves friendly creatures (listed, or marked friendly by the game) out of counts and alerts and draws their bars in
+green (**Show Friendly Bars**). Their names have their own switch (**Show Friendly Names**). The Ravenous Swarm gets neither.
+
+## Atlas Overlay
+
+With the Atlas open, **Atlas Overlay** names each map. Put map names or parts of names, separated by commas, in
+**Highlight Maps** to frame them in gold, with a line from the middle of the screen (**Lines to Highlighted Maps**).
+**Record Atlas Nodes** writes each node and its raw state byte to `data/plugin-storage/`.
+
+Monster Overlay draws energy shield as a thin bar above the life bar, and status icons below it: `Ign`, `Chl`, `Frz`,
+`Shk`, `Ele`, `Psn`, `Bld`, `Exp` (exposure), `Brk` (armour break), `Curse` and `Mark`, plus optional counts of other
+debuffs and of buffs. Ailments are recognised by the game's internal effect names. Each part can be turned off.
 
 `Buffs.StatusEffects` lists an entity's effects (name, time left, charges, source id, flask slot), enriched with RePoE display name/description/category when `data/repoe/buffs.json` is loaded; `HasBuff(name)` and `GetBuff(name)` are shortcuts.
 `Stats` holds the (key, value) pairs the game keeps for an entity: `StatsChangedByItems`, `StatsChangedByBuffsAndActions`, `AllStats`, `GetValue`, `GetNamedStats`. `AllStats` and `GetValue` give one value per key (buffs/actions first, then items); the two lists repeat each other, so they are never added.
@@ -295,6 +309,8 @@ requested; lists saved earlier for other leagues stay on disk and are not refres
 - **Price Boxes**: the value on each priced item, at the bottom (or the top), on a background just larger than the text.
   Its size follows the item's slot, so it is smaller in a quad tab; **Price Box Size** sets it for a normal slot. Quad tabs show none unless **Price Boxes in Quad Tabs** (under **Stash**) is on. `~` marks an item that
   could be one of several uniques; the lowest value is shown. Inventory boxes can include equipped items.
+  **Hide Prices on Scrolled-out Items** (under **Stash**, on by default) leaves out the box and star of an item scrolled
+  out of a list, such as in the guild stash's Gem tab. The value panel still counts it.
 - **Value Panel** (Stash): the total of what the left panel shows, in Exalted, Divine and Chaos Orbs, with the most
   valuable entries. Only the open tab counts. It sits in the top left corner of the game window; turn on
   **Move Value Panel** to place it with **Panel X** and **Panel Y**.

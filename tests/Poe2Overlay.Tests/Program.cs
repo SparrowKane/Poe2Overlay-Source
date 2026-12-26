@@ -535,6 +535,9 @@ else
 Check("A known friendly is matched with and without a level suffix",
     Poe2Overlay.Core.Entities.KnownFriendlies.Contains("Metadata/Monsters/X/RavenousSwarmPlayerSummoned") &&
     Poe2Overlay.Core.Entities.KnownFriendlies.Contains("Metadata/Monsters/X/RavenousSwarmPlayerSummoned@12"));
+Check("Summoned skeletons are known friendlies",
+    Poe2Overlay.Core.Entities.KnownFriendlies.Contains("Metadata/Monsters/X/SkeletonWarriorPlayerSummoned@3") &&
+    Poe2Overlay.Core.Entities.KnownFriendlies.Contains("Metadata/Monsters/X/SkeletonArcherPlayerSummoned"));
 Check("Other monsters are not known friendlies", !Poe2Overlay.Core.Entities.KnownFriendlies.Contains("Metadata/Monsters/X/RavenousSwarm@12"));
 
 var watch = new AreaWatch();

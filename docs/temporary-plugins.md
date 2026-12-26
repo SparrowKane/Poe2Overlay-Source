@@ -12,7 +12,7 @@ date are not added unless the owner says so.
 | `GameHelper2Demo` | GameHelper2 Demo | Porting template and layer load check. Draws nothing. |
 | `GrantedSkillsOverlay` | Granted Skills | Panel of skills granted by equipped items, with levels. |
 | `MinionTracker` | Minion Tracker | Active minions and deployed entities by skill; alert when the count drops. |
-| `MonsterOverlay` | Monster Overlay | Monster life bars and names by rarity; rare and unique proximity alerts; monster counts. |
+| `MonsterOverlay` | Monster Overlay | Monster life and energy shield bars, status icons and names by rarity; rare and unique proximity alerts; monster counts. |
 | `SamplePlugin` | Status Panel | Character name and level, life, mana and energy shield bars, area name, level and hash, entity counts. |
 | `TerrainOverlay` | Terrain Overlay | Walkable grid around the character, with a cell and height readout. |
 | `XpBar` | XP Bar | Experience bar and numbers, XP per hour, time to level, session XP and reset. |

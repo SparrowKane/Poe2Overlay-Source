@@ -9,6 +9,8 @@ public static class KnownFriendlies
     private static readonly string[] Names =
     {
         "RavenousSwarmPlayerSummoned", // the Ravenous Swarm skill's swarm
+        "SkeletonWarriorPlayerSummoned", // the Skeleton Warrior skill
+        "SkeletonArcherPlayerSummoned", // the Skeleton Archer skill
     };
 
     public static bool Contains(string path)

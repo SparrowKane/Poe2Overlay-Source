@@ -28,7 +28,18 @@ public sealed partial class ItemOverlayPlugin
 
     private enum Place { Left, Right, Window }
 
-    private sealed record Shown(RectangleF Box, Place Place, Known Item);
+    // Clip is the part of the screen the item can be seen in, smaller than the screen inside a scrolling list.
+    private sealed record Shown(nint Element, RectangleF Box, Place Place, Known Item)
+    {
+        // The scrolling list the item is in, and where the item is inside it.
+        public nint List { get; init; }
+        public SizeF InList { get; init; }
+        public RectangleF Clip { get; init; } = new(-100000f, -100000f, 200000f, 200000f);
+        public bool InView => Clip.Contains(Box.X + Box.Width / 2f, Box.Y + Box.Height / 2f);
+
+        // Whether the given height on the item is inside the clip, so that nothing is drawn beyond a list's edge.
+        public bool EdgeInView(float y) => InView && y >= Clip.Top - 2f && y <= Clip.Bottom + 2f;
+    }
 
     private sealed record ValuePanel(Vector2 Origin, string Text);
 
@@ -37,6 +48,9 @@ public sealed partial class ItemOverlayPlugin
     private static readonly Frame NothingShown = new(Array.Empty<Shown>(), Array.Empty<ValuePanel>(), PriceBook.Empty);
 
     private readonly Dictionary<nint, Known> _known = new();
+    private readonly Dictionary<nint, Vector2> _places = new(); // of an element inside its parent
+    private readonly HashSet<nint> _scrolling = new();
+    private Vector2 _clipScreen;
     private volatile Frame _frame = NothingShown;
     private int _itemOffset;
     private nint _itemVtable;
@@ -48,6 +62,8 @@ public sealed partial class ItemOverlayPlugin
     private void ClearPanels()
     {
         _known.Clear();
+        _places.Clear();
+        _scrolling.Clear();
         ClearWindows();
         _frame = NothingShown;
     }
@@ -89,12 +105,106 @@ public sealed partial class ItemOverlayPlugin
                 if (GameController.Ui.Read(element) is not { IsVisible: true } info || info.Rect.Width <= 0 || info.Rect.Height <= 0) continue;
                 if (place == Place.Window && !IsItemSlot(info.Rect, known, screen)) continue;
                 seen.Add(item);
-                shown.Add(new Shown(info.Rect.ToRectangleF(), place, known));
+                shown.Add(new Shown(element, info.Rect.ToRectangleF(), place, known));
             }
+            ClipToLists(shown, Settings.Stash.HideScrolledOut.Value);
             _panelStatus = $"{shown.Count} items shown, {shown.Count(s => s.Place == Place.Window)} of them in other windows (item field 0x{_itemOffset:X}).";
         }
 
         _frame = new Frame(shown, ValuePanels(shown, now), _book);
+    }
+
+    // A scrolling list, such as the guild stash's Gem tab, keeps the visible flag on items scrolled out of view. Each
+    // item in a side panel is limited to the large elements that contain it. An element that holds none of its items'
+    // centres is not a frame around them, so it is ignored. So is one seen to move inside its parent: that is the list
+    // being scrolled, not the frame it is scrolled in.
+    private void ClipToLists(List<Shown> shown, bool clip)
+    {
+        var areas = new Dictionary<nint, RectangleF?>();
+        var chains = new List<nint>[shown.Count];
+        var used = new HashSet<nint>();
+        var screen = GameController.ScreenSize;
+        if (screen != _clipScreen)
+        {
+            // A resized window moves everything, so start again.
+            _clipScreen = screen;
+            _places.Clear();
+            _scrolling.Clear();
+        }
+        for (var i = 0; i < shown.Count; i++)
+        {
+            chains[i] = new List<nint>();
+            var item = shown[i];
+            if (item.Place == Place.Window) continue;
+
+            // Three slots each way: anything smaller is a slot's own wrapper, not a list.
+            var smallest = SlotPixels(item) * 3f;
+            var centre = new PointF(item.Box.X + item.Box.Width / 2f, item.Box.Y + item.Box.Height / 2f);
+            foreach (var parent in Ancestors(item.Element))
+            {
+                if (!areas.TryGetValue(parent, out var area))
+                {
+                    areas[parent] = area = GameController.Ui.Read(parent)?.Rect.ToRectangleF();
+                    if (area is { } read) NoteMovement(parent, read);
+                }
+                if (area is not { } rect || rect.Width < smallest || rect.Height < smallest) continue;
+                chains[i].Add(parent);
+                if (rect.Contains(centre)) used.Add(parent);
+            }
+        }
+
+        for (var i = 0; i < shown.Count; i++)
+        {
+            if (clip)
+                foreach (var parent in chains[i])
+                    if (used.Contains(parent) && !_scrolling.Contains(parent))
+                        shown[i] = shown[i] with { Clip = RectangleF.Intersect(shown[i].Clip, areas[parent]!.Value) };
+
+            // The nearest moving element, followed while drawing so that labels keep up with scrolling.
+            var list = chains[i].FirstOrDefault(_scrolling.Contains);
+            if (list != 0 && GameController.Ui.Read(shown[i].Element) is { } item && GameController.Ui.Read(list) is { } moving)
+                shown[i] = shown[i] with
+                {
+                    Box = item.Rect.ToRectangleF(), List = list,
+                    InList = new SizeF(item.Rect.X - moving.Rect.X, item.Rect.Y - moving.Rect.Y),
+                };
+        }
+    }
+
+    // Moves items in a scrolling list to where the list is now. Each list is read once a frame.
+    private Frame FollowLists(Frame frame)
+    {
+        if (!frame.Items.Any(s => s.List != 0)) return frame;
+
+        var lists = new Dictionary<nint, PointF?>();
+        var items = frame.Items.Select(s =>
+        {
+            if (s.List == 0) return s;
+            if (!lists.TryGetValue(s.List, out var at))
+                lists[s.List] = at = GameController.Ui.Read(s.List) is { } info ? new PointF(info.Rect.X, info.Rect.Y) : null;
+            return at is { } now ? s with { Box = new RectangleF(now + s.InList, s.Box.Size) } : s;
+        }).ToList();
+        return frame with { Items = items };
+    }
+
+    private void NoteMovement(nint element, RectangleF rect)
+    {
+        var parent = GameController.Memory.Read<UiElementBaseOffset>(element).ParentPtr;
+        if (GameController.Ui.Read(parent) is not { } info) return;
+
+        var place = new Vector2(rect.X - info.Rect.X, rect.Y - info.Rect.Y);
+        if (_places.TryGetValue(element, out var before) && Vector2.Distance(before, place) > 2f) _scrolling.Add(element);
+        _places[element] = place;
+    }
+
+    private IEnumerable<nint> Ancestors(nint element)
+    {
+        for (var depth = 0; depth < 32; depth++)
+        {
+            element = GameController.Memory.Read<UiElementBaseOffset>(element).ParentPtr;
+            if (element == 0) yield break;
+            yield return element;
+        }
     }
 
     // Reads one item, at most NewItemsPerScan per scan. An older answer is kept until its turn comes.
@@ -237,6 +347,7 @@ public sealed partial class ItemOverlayPlugin
     {
         var frame = _frame;
         if (frame.Items.Count == 0 && frame.Panels.Count == 0) return;
+        frame = FollowLists(frame);
 
         Shown? hovered = null;
         var mouse = Vector2.Zero;
@@ -244,12 +355,12 @@ public sealed partial class ItemOverlayPlugin
         {
             mouse = ImGui.GetMousePos();
             hovered = frame.Items
-                .Where(s => s.Box.Contains(mouse.X, mouse.Y))
+                .Where(s => s.Box.Contains(mouse.X, mouse.Y) && s.Clip.Contains(mouse.X, mouse.Y))
                 .MinBy(s => s.Box.Width * s.Box.Height);
         }
 
         if (hovered is null || !Settings.Style.HideWhileHovering.Value) DrawPriceBoxes(frame);
-        DrawStars(frame.Items);
+        DrawStars(frame.Items.Where(s => s.EdgeInView(s.Box.Bottom)).ToList());
         foreach (var panel in frame.Panels) DrawValuePanel(panel);
         if (hovered is not null && Settings.Hover.Show.Value) DrawPopup(hovered.Item, frame.Prices, mouse);
     }
@@ -261,7 +372,7 @@ public sealed partial class ItemOverlayPlugin
         foreach (var shown in frame.Items)
         {
             if (shown.Item.Value is not { } value || value.Max < minimum) continue;
-            if (!BoxesOn(shown)) continue;
+            if (!BoxesOn(shown) || !shown.EdgeInView(style.BoxesAtTop.Value ? shown.Box.Top : shown.Box.Bottom)) continue;
 
             // "~" marks an item that could be one of several uniques; the lowest value is shown.
             var text = (value.Min == value.Max ? "" : "~") + frame.Prices.Format(value.Min);

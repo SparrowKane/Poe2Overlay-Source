@@ -78,6 +78,8 @@ public sealed class StashSettings
     public ToggleNode PriceBoxes { get; set; } = new(true);
     [Menu("Price boxes in quad tabs", "Off: no price boxes on quad tab items, which are too small to read them")]
     public ToggleNode QuadTabBoxes { get; set; } = new(false);
+    [Menu("Hide prices on scrolled-out items", "No price box or star on an item scrolled out of a list, such as in the guild Gem tab")]
+    public ToggleNode HideScrolledOut { get; set; } = new(true);
     [Menu("Value panel", "Total and most valuable items of what the left panel shows")]
     public ToggleNode ValuePanel { get; set; } = new(true);
     [Menu("Top items listed")]

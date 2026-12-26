@@ -127,6 +127,14 @@ public sealed partial class ItemOverlayPlugin
                 report.Append($"window {index}: field 0x{offset:X}, {hit.Items.Count} items, first element {hit.Size}, such as {string.Join(", ", hit.Items.Take(3).Select(NameOf))}\n");
         }
 
+        // The elements around each side panel item, for a list that hides or wrongly keeps prices.
+        foreach (var item in _frame.Items.Where(s => s.Place != Place.Window).OrderBy(s => s.InView).Take(8))
+        {
+            report.Append($"{item.Item.Name} at {item.Box}, in view: {item.InView}\n");
+            foreach (var parent in Ancestors(item.Element))
+                report.Append($"  inside {parent:X} {GameController.Ui.Read(parent)?.Rect}, scrolls: {_scrolling.Contains(parent)}\n");
+        }
+
         Storage?.WriteText("window-items.txt", report.ToString());
         GameController.Log($"[itemoverlay] window items recorded in {Storage?.RootDirectory}");
     }

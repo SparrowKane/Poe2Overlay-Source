@@ -29,6 +29,12 @@ public sealed class AreaMapSettings : ISettings
     [Menu("Show other game icons", "Anything else the game has a map icon for")]
     [Section("Map Icons")] public ToggleNode ShowOther { get; set; } = new(true);
     [Section("Map Icons")] public ToggleNode ShowLabels { get; set; } = new(true);
+    [Menu("Show expedition objects", "Buried markers, relics, the detonator and explosives")]
+    [Section("Expedition")] public ToggleNode ShowExpedition { get; set; } = new(true);
+    [Menu("Show relic modifiers", "What each relic does, beside it")]
+    [Section("Expedition")] public ToggleNode ShowRelicMods { get; set; } = new(true);
+    [Menu("Also mark expedition objects in the world")]
+    [Section("Expedition")] public ToggleNode ExpeditionInWorld { get; set; } = new(true);
     [Menu("Lines to zone transitions", "A walkable route to each exit found so far or named in data/targets.json")]
     [Section("Routes")] public ToggleNode LinesToTransitions { get; set; } = new(true);
     [Menu("Paths to named places", "Walkable routes to the places in data/targets.json")]
@@ -49,7 +55,7 @@ public sealed class AreaMapSettings : ISettings
 /// Walls, monsters and points of interest on the open large map. Things that stay put are remembered after they go out
 /// of range. Read-only.
 /// </summary>
-public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
+public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
 {
     private const int ScanIntervalMs = 250;
     // An entity that vanishes closer than this (grid cells) is gone, not just out of range.
@@ -201,7 +207,7 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         });
     }
 
-    private enum Sort { Player, Npc, Chest, Shrine, Exit, Checkpoint, Target, Other }
+    private enum Sort { Player, Npc, Chest, Shrine, Exit, Checkpoint, Target, Other, Marker, Relic, Detonator, Explosive }
     private readonly record struct Marker(Sort Sort, Vector2 Grid, float Height, Rarity Rarity, string Label,
         bool Strongbox, bool GameIcon, bool InRange, bool Active);
 
@@ -286,6 +292,7 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         _targets = Array.Empty<(Vector2, string)>();
         _findingTargets = null;
         _spirits.Clear();
+        _expeditionLogged.Clear();
         _routes = null;
         _pathTerrain = null;
         lock (_colourLock) _coloured.Clear();
@@ -339,6 +346,14 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         {
             if (entity.IsValid && Settings.LogIconChanges.Value) NoteSpirit(entity);
             if (!entity.IsValid || entity.Address == player.Address || entity.Kind is EntityKind.Monster or EntityKind.WorldItem) continue;
+            if (ExpeditionSort(entity.Path) is { } expedition)
+            {
+                if (entity.Pos is not { } at) continue;
+                seen.Add(entity.Id);
+                _known[entity.Id] = new Marker(expedition, TerrainData.ToGrid(at), entity.GroundPos?.Z ?? 0, Rarity.Normal,
+                    ExpeditionLabel(entity, expedition), false, false, true, false);
+                continue;
+            }
             // Read every time: the game changes the name when, for example, a checkpoint is activated.
             var icon = entity.GetComponent<MinimapIcon>()?.IconName ?? "";
             if (icon.Length > 0) _firstIcons.TryAdd(entity.Id, icon);
@@ -532,6 +547,7 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
 
         var me = TerrainData.ToGrid(pos);
         DrawWorldRoutes(me);
+        DrawExpeditionInWorld(me);
         if (map is null) return;
         var hasHeights = GameController.Terrain?.Heights is not null;
         var myHeight = player.GroundPos?.Z ?? 0;
@@ -604,6 +620,7 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         Sort.Exit => Settings.ShowExits.Value,
         Sort.Target => Settings.ShowTargets.Value,
         Sort.Checkpoint => Settings.ShowCheckpoints.Value,
+        Sort.Marker or Sort.Relic or Sort.Detonator or Sort.Explosive => Settings.ShowExpedition.Value,
         _ => Settings.ShowOther.Value,
     };
 
@@ -616,6 +633,7 @@ public sealed class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
             Sort.Shrine => Color.FromArgb(220, 120, 255),
             Sort.Exit => Color.White,
             Sort.Target => Color.FromArgb(255, 190, 90),
+            Sort.Marker or Sort.Relic or Sort.Detonator or Sort.Explosive => ExpeditionColor(m.Sort),
             Sort.Chest => m.Rarity switch
             {
                 Rarity.Magic => Color.FromArgb(136, 136, 255),
