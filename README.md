@@ -59,13 +59,13 @@ range. A shrine or other game icon that stops being targetable is treated as use
 loses its label. Checkpoints are diamonds (blue once activated; grey before), labelled only while not active. Other labels show at any distance until the
 thing is used. Exits are labelled with the area they lead to when it can be read, until
 they have been on screen in that area instance. With a `data/targets.json` in Radar's format, the places it names by
-tile file are shown across the whole map from the start. Nothing is drawn over the checkpoint travel screen. Changes to shrines and game icons, transition destinations and
+tile file or room are shown across the whole map from the start. Nothing is drawn over the checkpoint travel screen. Changes to shrines and game icons, transition destinations and
 spirits are recorded in
 `data/AreaMap.log`. Ordinary chests are off by
 default. It replaces Map Overlay: on its first run it takes over that plugin's wall colour, thickness and alignment
 where its own are still at their defaults, or all of its settings if only Map Overlay was drawing walls.
 
-Route lines never use a colour close to the wall colour, and orange is kept for a main quest route (not drawn yet). A
+Route lines never use a colour close to the wall colour, and an orange line (**Main Quest Route**, Act 1 only so far) leads towards the main quest shown in the tracker. A
 place's reward, where `data/targets.json` gives one, stays labelled after the place has been seen. **Record Quest Data**
 (temporary) saves server data to `data/quest-dumps`, to find where quest progress is kept.
 

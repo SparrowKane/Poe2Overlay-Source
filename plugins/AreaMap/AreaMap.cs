@@ -41,6 +41,8 @@ public sealed class AreaMapSettings : ISettings
     [Section("Routes")] public ToggleNode PathsToPlaces { get; set; } = new(true);
     [Menu("Named place", "Which of this area's places to route to")]
     [Section("Routes")] public ListNode PlaceToFollow { get; set; } = new(AreaMapPlugin.AllPlaces);
+    [Menu("Main quest route", "An orange line towards the main quest shown in the tracker. Act 1 only so far")]
+    [Section("Routes")] public ToggleNode MainQuestRoute { get; set; } = new(true);
     [Menu("Also draw paths in the world")]
     [Section("Routes")] public ToggleNode PathsInWorld { get; set; } = new(false);
     [Menu("Diagnostic log", "Record icon changes, transition destinations and spirits in data/AreaMap.log")]
@@ -123,6 +125,7 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
 
     private Color RouteColor(Vector2 goal)
     {
+        if (goal == _questGoal) return Color.Orange;
         lock (_colourLock)
         {
             var index = _coloured.FindIndex(g => Vector2.Distance(g, goal) < 50);
@@ -176,6 +179,8 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
             Sort.Target => toPlaces && (picked is null || TargetNear(m.Grid) == picked),
             _ => false,
         }).Select(m => m.Grid).ToArray();
+        // Last, so that it is drawn over the others.
+        if (_questGoal is { } quest) goals = goals.Where(g => Vector2.Distance(g, quest) >= 50).Append(quest).ToArray();
 
         if (goals.Length == 0) { _routes = null; _pathGoals = goals; return; }
         var me = TerrainData.ToGrid(pos);
@@ -237,6 +242,8 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
     private readonly object _writeLock = new();
     private readonly Dictionary<uint, (string Name, int Tries)> _destinations = new();
     private readonly HashSet<uint> _spirits = new();
+    // Obelisks of Rust that have been in range, for the quest route.
+    private readonly Dictionary<uint, (Vector2 Grid, bool Done)> _obelisks = new();
     private volatile Marker[] _markers = Array.Empty<Marker>(); // what Render draws
     private long _nextScan;
 
@@ -273,12 +280,12 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
             {
                 if (File.Exists(file))
                 {
-                    found = Targets.Find(file, area, terrain.Tiles);
+                    found = Targets.Find(file, area, terrain.Tiles, terrain.Rooms);
                     result = $"{found.Length} places";
                 }
             }
             catch (Exception ex) { result = "could not read targets.json: " + ex.Message; }
-            if (log) Log($"targets\t{area}\t{terrain.Tiles.Count} tile files\t{result}");
+            if (log) Log($"targets\t{area}\t{terrain.Tiles.Count} tile files\t{terrain.Rooms.Count} rooms\t{result}");
             return found;
         });
     }
@@ -302,6 +309,10 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
     public override void AreaChange(int areaChangeCount)
     {
         _known.Clear();
+        _quests = new();
+        _questGoal = null;
+        _nextQuestScan = 0;
+        _trackerRoot = 0;
         _firstIcons.Clear();
         _wasTargetable.Clear();
         _states.Clear();
@@ -310,6 +321,8 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         _targets = Array.Empty<(Vector2, string)>();
         _findingTargets = null;
         _spirits.Clear();
+        _obelisks.Clear();
+        _emptyRooms.Clear();
         _expeditionLogged.Clear();
         _routes = null;
         _pathTerrain = null;
@@ -354,6 +367,7 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
         UpdateWalls();
         UpdateTargets();
         UpdateMarkers();
+        UpdateQuestRoute();
         UpdatePaths();
         RecordQuests();
     }
@@ -381,6 +395,8 @@ public sealed partial class AreaMapPlugin : BaseSettingsPlugin<AreaMapSettings>
             // Read every time: the game changes the name when, for example, a checkpoint is activated.
             var icon = entity.GetComponent<MinimapIcon>()?.IconName ?? "";
             if (icon.Length > 0) _firstIcons.TryAdd(entity.Id, icon);
+            if (icon.StartsWith("RustObelisk", StringComparison.OrdinalIgnoreCase) && entity.Pos is { } obelisk)
+                _obelisks[entity.Id] = (TerrainData.ToGrid(obelisk), IsDone(icon));
 
             Sort? sort = icon.StartsWith("Checkpoint", StringComparison.OrdinalIgnoreCase) ? Sort.Checkpoint : entity.Kind switch
             {

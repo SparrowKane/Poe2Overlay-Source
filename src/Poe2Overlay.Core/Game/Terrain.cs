@@ -1,4 +1,5 @@
 using System.Numerics;
+using GameOffsets.Natives;
 using GameOffsets.Objects.States.InGameState;
 using Poe2Overlay.Core.Memory;
 
@@ -26,6 +27,11 @@ public sealed class TerrainData
 
     /// <summary>Centre of every tile (grid units), by the path of the tile's file.</summary>
     public IReadOnlyDictionary<string, List<Vector2>> Tiles { get; init; } = new Dictionary<string, List<Vector2>>();
+
+    /// <summary>The rooms the area was generated from: each room file and its corners (grid units). Empty when
+    /// they cannot be read.</summary>
+    public IReadOnlyList<(string Path, Vector2 Min, Vector2 Max)> Rooms { get; init; } =
+        Array.Empty<(string, Vector2, Vector2)>();
 
     // GH2's names.
     public byte[] GridWalkableData { get; }
@@ -98,6 +104,47 @@ internal static class TerrainReader
     private static readonly int TerrainAt =
         Layout.Off<AreaInstanceOffsets>(nameof(AreaInstanceOffsets.TerrainMetadata), 0x940);
 
+    private static readonly int RoomGraphsAt =
+        Layout.Off<AreaInstanceOffsets>(nameof(AreaInstanceOffsets.GraphRegions), 0x4D8);
+
+    // Layout from POE2Radar: graphs of 0x98 bytes with their rooms at 0x58; a room is 0x38 bytes: a pointer to its
+    // description (file name at 0x08), then its first and last tile.
+    private const int GraphSize = 0x98, RoomsInGraph = 0x58, RoomSize = 0x38, MaxGraphs = 64, MaxRooms = 4096;
+
+    private static List<(string, Vector2, Vector2)> ReadRooms(MemoryReader memory, nint areaInstance, int tilesX, int tilesY)
+    {
+        var rooms = new List<(string, Vector2, Vector2)>();
+        var (graphs, graphCount) = Entries(memory, areaInstance + RoomGraphsAt, GraphSize, MaxGraphs);
+        var seen = new HashSet<(string, int, int, int, int)>();
+        var total = 0;
+        for (var g = 0; g < graphCount; g++)
+        {
+            var (first, count) = Entries(memory, graphs + g * GraphSize + RoomsInGraph, RoomSize, MaxRooms);
+            total += count;
+            if (total > MaxRooms) break;
+            if (count == 0 || memory.ReadBytes(first, count * RoomSize) is not { } raw) continue;
+            for (var at = 0; at < raw.Length; at += RoomSize)
+            {
+                var description = (nint)BitConverter.ToInt64(raw, at);
+                int x0 = BitConverter.ToInt32(raw, at + 0x08), y0 = BitConverter.ToInt32(raw, at + 0x0C);
+                int x1 = BitConverter.ToInt32(raw, at + 0x10), y1 = BitConverter.ToInt32(raw, at + 0x14);
+                if (description == 0 || x0 < 0 || y0 < 0 || x1 < x0 || y1 < y0 || x1 >= tilesX || y1 >= tilesY) continue;
+                var path = memory.ReadStdWString(description + 0x08);
+                if (path.EndsWith(".arm", StringComparison.OrdinalIgnoreCase) && seen.Add((path, x0, y0, x1, y1)))
+                    rooms.Add((path, new Vector2(x0, y0) * 23, new Vector2(x1 + 1, y1 + 1) * 23));
+            }
+        }
+        return rooms;
+    }
+
+    // The start and length of a list, or nothing when it does not look like one of this kind.
+    private static (nint First, int Count) Entries(MemoryReader memory, nint address, int size, int most)
+    {
+        var list = memory.Read<StdVector>(address);
+        var bytes = (long)list.Last - (long)list.First;
+        return list.First == 0 || bytes <= 0 || bytes % size != 0 || bytes / size > most ? (0, 0) : (list.First, (int)(bytes / size));
+    }
+
     public static TerrainData? Read(MemoryReader memory, GameReader game, nint areaInstance, out string status)
     {
         var t = memory.Read<TerrainStruct>(areaInstance + TerrainAt);
@@ -122,7 +169,10 @@ internal static class TerrainReader
         var heights = TerrainHeights.Read(memory, game, t, out var heightStatus);
         status = "ok";
         return new TerrainData(data, bytesPerRow, heights, heightStatus)
-        { Tiles = ReadTiles(memory, (nint)t.TileDetailsPtr.First, (int)tilesX, (int)tilesY) };
+        {
+            Tiles = ReadTiles(memory, (nint)t.TileDetailsPtr.First, (int)tilesX, (int)tilesY),
+            Rooms = ReadRooms(memory, areaInstance, (int)tilesX, (int)tilesY),
+        };
     }
 
     private static Dictionary<string, List<Vector2>> ReadTiles(MemoryReader memory, nint first, int tilesX, int tilesY)

@@ -2,29 +2,33 @@
 
 Current state of the work, for the next session. Updated with every delivery (see `AGENTS.md`).
 
-Last updated: 2026-12-25. Delivered as `Poe2Overlay-handoff2.zip` (notes only, after `Poe2Overlay-quest2.zip`).
+Last updated: 2026-12-25. Delivered as `Poe2Overlay-handoff3.zip` (notes only, after `Poe2Overlay-act1.zip`).
 The owner paused here.
 
 ## Start here
 
-**Check the files first.** On 2026-12-25 the GitHub copy (commit 9dd3485) did not yet hold the changes from
-`Poe2Overlay-movement.zip`, `-quest.zip` and `-quest2.zip`. Ask the owner to upload the local copy, or send those files.
+**Check the files first.** The GitHub copy (commit 6241c0d) did not yet hold these deliveries: `-tracker`, `-questlist`,
+`-questroute`, `-obelisks`, `-obelisks2`, `-rooms`, `-act1` and this one. Signs they are present:
+`plugins/AreaMap/QuestRoute.cs` and `docs/quest-list.md` exist, `TerrainData.Rooms` is in
+`src/Poe2Overlay.Core/Game/Terrain.cs`, and `plugins/AreaMap/TrackerRecorder.cs` is gone. If not, ask for the local copy.
 
-**Main quest route** (owner): an orange line to the zone the current main quest needs. Quest flags are the preferred
-method; the quest tracker and a fixed campaign route are fallbacks. Flags are not found yet, so the next step is the
-fallback (suggested to the owner, who asked for it in these notes):
+**Owner's way of working now:** implement changes; leave tests that are not critical in `docs/later.md` for later.
 
-1. Check that the quest tracker's quest name and objective can be read from the game window. Not checked yet. A
-   temporary recorder of the tracker's text is the likely first step; `UiElementReader` is the place to start.
-2. Turn quest, objective and current area into the next exit, matched to the names in `data/targets.json`. Build the
-   lookup act by act and check it against a guide.
-3. Fixed campaign route when the tracker cannot be read, and towards the next quest when there is no main quest.
-4. Orange is already kept free for this line. Draw none where the exit is unknown; if the goal is several zones away,
-   point to the next exit. Side quests may get their own colour later.
+**Main quest route** (`plugins/AreaMap/QuestRoute.cs`): an orange line towards the main quest in the tracker.
 
-**Quest flags, where they stand** (return to this after the fallback):
+- Act 1 rules are delivered, waiting for the owner to report missing or wrong lines with the tracker wording. Wording
+  comes from the owner and https://pathofexile2.th.gl/guides/all-campaign-quests. Which quests are main:
+  `docs/quest-list.md` (the owner's list wins over guides).
+- Tracker: element id at 0x98, text at 0x358. "Travel to <area>" is used whenever the next step is elsewhere.
+- Red Vale obelisks: confirmed (owner) once loaded, by their `RustObelisk` map icon. Before that the "Rust" rooms from
+  `data/targets.json` are used.
+- Room names (`TerrainData.Rooms`, layout from POE2Radar): `verify` passes (owner); room places not yet checked in game.
+- Next, once Act 1 looks right: Act 2 (links, area names and objective rules in the same file).
+- Later: a fixed campaign route when the tracker cannot be read; quest flags, the preferred method.
 
-- Act 1 main quest "Treacherous Ground" was recorded before and after the Devourer kill, then around handing it in to
+**Quest flags, where they stand** (return to this after the tracker routes):
+
+- Act 1 side quest "Treacherous Ground" was recorded before and after the Devourer kill, then around handing it in to
   Renly. No capture yet shows where the player's progress is kept, and more captures of the same kind are unlikely to
   settle it.
 - The second recorder reaches names. `server+0x1AD8 -> +0xD0 -> +0xC0` is a list of 134 Act 1 flags (24 bytes each), a
@@ -100,14 +104,14 @@ have no price and are shown by rarity; the owner assumes they cannot be traded, 
 
 ## Next task
 
-1. Main quest route, starting with the quest tracker fallback (see "Start here").
+1. Main quest route: fix Act 1 from the owner's reports, then Act 2 (see "Start here").
 2. WhereAreYouGoing in Threat Warnings.
 
 Currency Exchange work is on hold until the owner can test it (2026-12-25); it is in `docs/later.md`.
 
 ## Earlier state still worth knowing
 
-- Latest `verify` in the history file: 2026-12-24 17:31, 11 of 11 passed; owner reports later runs pass too. Ask for the built copy's `docs/verify-history.txt`
+- `verify` passed after the room read (owner, 2026-12-25). Latest in the history file: 2026-12-24 17:31, 11 of 11 passed; owner reports later runs pass too. Ask for the built copy's `docs/verify-history.txt`
   before relying on it.
 - `data/stat_names.json` comes from GameHelper2's `GameStats.cs`; regenerate after a patch.
 - `docs/glory-notes.md` holds unverified Glory tracking notes (console command `glory`).

@@ -67,6 +67,11 @@ Send input, so the input sender and Input Limiter come first (see Ground rules i
 
 Come back to these when no changes or recommended work are pending (see `AGENTS.md`).
 
+- Area Map rooms: on entering an area, `data/AreaMap.log` shows a room count above 0, room places (such as "Rust" in
+  The Red Vale or Areagne's Hut in The Grelwood) are where they should be, and the orange line leads to obelisks that
+  have not loaded yet.
+- Area Map, **Main Quest Route**: the orange line leads the right way for each Act 1 main quest and objective; send the
+  objective wording and `data/AreaMap.log` where it is missing or wrong.
 - Area Map: route lines differ clearly from the wall colour; rewards stay labelled after a place has been on screen.
 - Settings window: labels are in title case, hand-drawn buttons included.
 - Item Overlay: no price boxes in the quad tab; **Price Boxes in Quad Tabs** turns them on. Normal and special stash
